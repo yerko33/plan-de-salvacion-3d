@@ -88,6 +88,7 @@ const scene3D = new PlanScene(container, {
     stopTour();
     renderInspector(station);
     updateInteriorUI(scene3D.isInsideStation);
+    ambientAudio.playStageChime();
   },
   onHoverStation: () => {}
 });
@@ -118,6 +119,7 @@ TOUR_SEQUENCE.forEach((id, idx) => {
     scene3D.enterStation(st.id);
     renderInspector(st);
     updateInteriorUI(true);
+    ambientAudio.playStageChime();
   });
   timelineEl.appendChild(btn);
 });
@@ -194,8 +196,8 @@ btnLabels.addEventListener('click', () => {
 
 // Toggle Audio
 const btnAudio = document.getElementById('btn-toggle-audio');
-btnAudio.addEventListener('click', () => {
-  const active = ambientAudio.toggle();
+btnAudio.addEventListener('click', async () => {
+  const active = await ambientAudio.toggle();
   btnAudio.textContent = active ? 'Audio: On' : 'Audio: Off';
   btnAudio.classList.toggle('active', active);
 });
