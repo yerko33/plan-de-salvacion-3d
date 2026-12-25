@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getFabricTexture } from './textures.js';
 
 /**
  * Crea un personaje 3D articulado con rostro detallado (ojos, cejas, nariz, boca, cabello/barba),
@@ -24,19 +25,20 @@ export function createRealisticCharacter({
 
   const robeMat = new THREE.MeshStandardMaterial({
     color: robeColor,
+    map: isSpirit ? null : getFabricTexture(robeColor),
     emissive,
     emissiveIntensity,
-    roughness: 0.5,
-    metalness: 0.06,
+    roughness: isSpirit ? 0.35 : 0.68,
+    metalness: 0.04,
     transparent,
     opacity
   });
 
   const skinMat = new THREE.MeshStandardMaterial({
     color: isSpirit ? robeColor : skinColor,
-    emissive: isSpirit ? emissive : '#2a1205',
-    emissiveIntensity: isSpirit ? emissiveIntensity * 0.75 : 0.04,
-    roughness: 0.48,
+    emissive: isSpirit ? emissive : '#3b1c0a',
+    emissiveIntensity: isSpirit ? emissiveIntensity * 0.72 : 0.06,
+    roughness: 0.42,
     metalness: 0.02,
     transparent,
     opacity
@@ -68,6 +70,9 @@ export function createRealisticCharacter({
     const kneePivot = new THREE.Group();
     kneePivot.position.y = -0.42;
     legPivot.add(kneePivot);
+
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.066, 10, 10), robeMat);
+    kneePivot.add(kneeCap);
 
     const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.4, 12), robeMat);
     shin.position.y = -0.2;
@@ -136,6 +141,9 @@ export function createRealisticCharacter({
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.25, 0.47, 0);
 
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), robeMat);
+    shoulder.add(shoulderCap);
+
     const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.27, 12), robeMat);
     upperArm.position.y = -0.135;
     shoulder.add(upperArm);
@@ -144,11 +152,15 @@ export function createRealisticCharacter({
     elbow.position.y = -0.27;
     shoulder.add(elbow);
 
+    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), skinMat);
+    elbow.add(elbowCap);
+
     const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.25, 12), skinMat);
     forearm.position.y = -0.125;
     elbow.add(forearm);
 
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), skinMat);
+    hand.scale.set(0.85, 1.25, 0.65);
     hand.position.y = -0.26;
     elbow.add(hand);
 
@@ -240,6 +252,12 @@ export function createRealisticCharacter({
   }
 
   group.scale.setScalar(scale);
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
 
   return {
     group,

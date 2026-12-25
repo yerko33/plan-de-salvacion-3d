@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
+import {
+  getMarbleTexture,
+  getGrassTexture,
+  getStoneTexture,
+  getEarthTexture,
+  getBookPageTexture
+} from './textures.js';
 
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
   const g = new THREE.Group();
@@ -20,10 +27,15 @@ function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = 
 
   const base = new THREE.Mesh(new THREE.BoxGeometry(radius * 3, 0.5, radius * 3), mat);
   base.position.y = 0.25;
+  base.castShadow = true;
+  base.receiveShadow = true;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, height - 1, 20), mat);
   shaft.position.y = height / 2;
+  shaft.castShadow = true;
+  shaft.receiveShadow = true;
   const cap = new THREE.Mesh(new THREE.BoxGeometry(radius * 3.1, 0.55, radius * 3.1), goldMat);
   cap.position.y = height - 0.27;
+  cap.castShadow = true;
   g.add(base, shaft, cap);
   return g;
 }
@@ -32,9 +44,10 @@ function createThrone(glowColor = '#ffe066', scale = 1) {
   const g = new THREE.Group();
   const marbleMat = new THREE.MeshStandardMaterial({
     color: '#fffdf7',
+    map: getMarbleTexture('#fffdf7', '#e2d9c8'),
     emissive: glowColor,
-    emissiveIntensity: 0.22,
-    roughness: 0.18,
+    emissiveIntensity: 0.18,
+    roughness: 0.16,
     metalness: 0.2
   });
   const goldMat = new THREE.MeshStandardMaterial({
@@ -79,6 +92,7 @@ function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', 
 
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 2.4, 12), trunkMat);
   trunk.position.y = 1.2;
+  trunk.castShadow = true;
   g.add(trunk);
 
   const offsets = [
@@ -91,6 +105,8 @@ function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', 
   offsets.forEach(([x, y, z, r]) => {
     const cluster = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
     cluster.position.set(x, y, z);
+    cluster.castShadow = true;
+    cluster.receiveShadow = true;
     g.add(cluster);
   });
 
@@ -116,25 +132,41 @@ function createHouse({ ornate = true, wallColor = '#fffdf7', roofColor = '#ffd97
   const g = new THREE.Group();
   const wallMat = new THREE.MeshStandardMaterial({
     color: wallColor,
+    map: ornate ? getMarbleTexture(wallColor, '#e2d9c8') : getStoneTexture(wallColor, '#94a3b8'),
     emissive,
-    emissiveIntensity: ornate ? 0.25 : 0.08,
-    roughness: ornate ? 0.2 : 0.6
+    emissiveIntensity: ornate ? 0.2 : 0.06,
+    roughness: ornate ? 0.22 : 0.65
   });
   const roofMat = new THREE.MeshStandardMaterial({
     color: roofColor,
     emissive: ornate ? '#ffb703' : '#000000',
-    emissiveIntensity: ornate ? 0.25 : 0,
+    emissiveIntensity: ornate ? 0.2 : 0,
     roughness: 0.35
   });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.2), wallMat);
   body.position.y = 0.9;
+  body.castShadow = true;
+  body.receiveShadow = true;
   g.add(body);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.15, 4), roofMat);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.15, 4), roofMat);
   roof.position.y = 2.38;
   roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
   g.add(roof);
+
+  // Ventanas luminosas a los lados de la puerta
+  const winMat = new THREE.MeshStandardMaterial({
+    color: ornate ? '#fff3b0' : '#bae6fd',
+    emissive: ornate ? '#ffd97d' : '#38bdf8',
+    emissiveIntensity: ornate ? 0.65 : 0.25
+  });
+  [-0.72, 0.72].forEach((wx) => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.08), winMat);
+    win.position.set(wx, 1.05, 1.11);
+    g.add(win);
+  });
 
   // Puerta luminosa
   const door = new THREE.Mesh(
@@ -191,6 +223,17 @@ export function buildInteriorScene(stationId) {
 
   const keyLight = new THREE.DirectionalLight('#fff5d6', 1.45);
   keyLight.position.set(10, 18, 12);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.width = 2048;
+  keyLight.shadow.mapSize.height = 2048;
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 60;
+  const d = 20;
+  keyLight.shadow.camera.left = -d;
+  keyLight.shadow.camera.right = d;
+  keyLight.shadow.camera.top = d;
+  keyLight.shadow.camera.bottom = -d;
+  keyLight.shadow.bias = -0.0005;
   root.add(keyLight);
 
   switch (stationId) {
@@ -405,12 +448,12 @@ export function buildInteriorScene(stationId) {
 
       // Capas dinámicas según el día de la creación
       const waterLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.13, 36, 36),
-        new THREE.MeshStandardMaterial({ color: '#1d70b8', roughness: 0.25, transparent: true, opacity: 0.85 })
+        new THREE.SphereGeometry(3.13, 48, 48),
+        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.32, metalness: 0.12 })
       );
       const landLayer = new THREE.Mesh(
         new THREE.IcosahedronGeometry(3.16, 2),
-        new THREE.MeshStandardMaterial({ color: '#40916c', wireframe: true, transparent: true, opacity: 0.75 })
+        new THREE.MeshStandardMaterial({ color: '#52b788', wireframe: true, transparent: true, opacity: 0.3 })
       );
       const cloudLayer = new THREE.Mesh(
         new THREE.SphereGeometry(3.26, 32, 32),
@@ -500,8 +543,9 @@ export function buildInteriorScene(stationId) {
       // Jardín de Edén exuberante con cascada/río, flores, árboles, Adán y Eva realistas
       const garden = new THREE.Mesh(
         new THREE.CircleGeometry(17, 48),
-        new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.88 })
+        new THREE.MeshStandardMaterial({ map: getGrassTexture(), roughness: 0.9 })
       );
+      garden.receiveShadow = true;
       garden.rotation.x = -Math.PI / 2;
       root.add(garden);
 
@@ -880,13 +924,14 @@ export function buildInteriorScene(stationId) {
       });
 
       const memoryOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(1.9, 32, 32),
+        new THREE.SphereGeometry(1.9, 40, 40),
         new THREE.MeshStandardMaterial({
-          color: '#48cae4',
-          emissive: '#90e0ef',
-          emissiveIntensity: 0.55,
+          map: getEarthTexture(),
+          emissive: '#48cae4',
+          emissiveIntensity: 0.28,
+          roughness: 0.25,
           transparent: true,
-          opacity: 0.85
+          opacity: 0.92
         })
       );
       memoryOrb.position.set(1.5, 2.2, -1);
@@ -1041,7 +1086,10 @@ export function buildInteriorScene(stationId) {
       );
       top.position.y = 1.28;
       top.rotation.x = 0.25;
-      const pageL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.65), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      const pageL = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 0.06, 0.65),
+        new THREE.MeshStandardMaterial({ map: getBookPageTexture(), roughness: 0.7 })
+      );
       pageL.position.set(-0.24, 1.35, 0);
       pageL.rotation.set(0.25, 0, 0.12);
       const pageR = pageL.clone();
@@ -1067,12 +1115,14 @@ export function buildInteriorScene(stationId) {
         new THREE.CircleGeometry(24, 64),
         new THREE.MeshStandardMaterial({
           color: '#fffaf0',
+          map: getMarbleTexture('#fffaf0', '#f3e5ab'),
           emissive: '#ffd97d',
-          emissiveIntensity: 0.32,
-          roughness: 0.08,
-          metalness: 0.45
+          emissiveIntensity: 0.24,
+          roughness: 0.1,
+          metalness: 0.42
         })
       );
+      seaOfGlass.receiveShadow = true;
       seaOfGlass.rotation.x = -Math.PI / 2;
       root.add(seaOfGlass);
 
