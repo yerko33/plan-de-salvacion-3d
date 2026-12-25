@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { STATIONS, CAMERA_PRESETS } from '../data/planData.js';
+import { buildInteriorScene } from './interiors.js';
 
 export class PlanScene {
   constructor(container, { onSelectStation, onHoverStation }) {
@@ -12,6 +13,12 @@ export class PlanScene {
     this.clickableMeshes = [];
     this.labels = new Map();
     this.showLabels = true;
+    this.isInsideStation = false;
+    this.currentInteriorId = null;
+    this.interiorAnimatables = [];
+
+    this.macroGroup = new THREE.Group();
+    this.interiorGroup = new THREE.Group();
 
     this.clock = new THREE.Clock();
     this.raycaster = new THREE.Raycaster();
@@ -64,6 +71,8 @@ export class PlanScene {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#050814');
     this.scene.fog = new THREE.FogExp2('#050814', 0.0055);
+    this.scene.add(this.macroGroup);
+    this.scene.add(this.interiorGroup);
 
     const aspect = this.container.clientWidth / this.container.clientHeight;
     this.camera = new THREE.PerspectiveCamera(48, aspect, 0.1, 400);
@@ -175,7 +184,7 @@ export class PlanScene {
       // Detalles simbólicos específicos por estación
       this.addStationSymbolism(group, st, color);
 
-      this.scene.add(group);
+      this.macroGroup.add(group);
       this.stationMeshes.set(st.id, group);
 
       // Etiqueta HTML flotante
@@ -186,7 +195,7 @@ export class PlanScene {
         el.innerHTML = `<span class="dot" style="background:${st.color}"></span><span>${st.title}</span>`;
         el.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.focusStation(st.id);
+          this.enterStation(st.id);
           this.onSelectStation?.(st);
         });
         this.labelsLayer.appendChild(el);
@@ -296,7 +305,7 @@ export class PlanScene {
       depthWrite: false
     });
     const mesh = new THREE.Mesh(geo, mat);
-    this.scene.add(mesh);
+    this.macroGroup.add(mesh);
     return { mesh, curve };
   }
 
@@ -372,7 +381,7 @@ export class PlanScene {
     );
     this.soulOrb.add(glow);
     this.soulOrb.position.copy(this.getPos('premortal'));
-    this.scene.add(this.soulOrb);
+    this.macroGroup.add(this.soulOrb);
   }
 
   initSimPath() {
@@ -387,7 +396,7 @@ export class PlanScene {
     this.simState = { ...state };
 
     if (this.simPathMesh) {
-      this.scene.remove(this.simPathMesh);
+      this.macroGroup.remove(this.simPathMesh);
       this.simPathMesh.geometry.dispose();
       this.simPathMesh.material.dispose();
     }
@@ -448,9 +457,67 @@ export class PlanScene {
       opacity: 0.88
     });
     this.simPathMesh = new THREE.Mesh(geo, mat);
-    this.scene.add(this.simPathMesh);
+    this.macroGroup.add(this.simPathMesh);
 
     return destId;
+  }
+
+  enterStation(stationId) {
+    const st = STATIONS.find((s) => s.id === stationId);
+    if (!st) return;
+
+    // Limpiar interior previo
+    while (this.interiorGroup.children.length > 0) {
+      this.interiorGroup.remove(this.interiorGroup.children[0]);
+    }
+    this.interiorAnimatables = [];
+
+    const { root, animatables } = buildInteriorScene(stationId);
+    this.interiorGroup.add(root);
+    this.interiorAnimatables = animatables;
+
+    this.isInsideStation = true;
+    this.currentInteriorId = stationId;
+    this.macroGroup.visible = false;
+    if (this.labelsLayer) this.labelsLayer.style.display = 'none';
+
+    // Atmósfera acorde a la etapa
+    const bgHex =
+      stationId === 'celestial'
+        ? '#241c09'
+        : stationId === 'outer-darkness' || stationId === 'rebellion'
+        ? '#030306'
+        : stationId === 'spirit-paradise'
+        ? '#0a1f18'
+        : '#081126';
+    this.scene.background = new THREE.Color(bgHex);
+    this.scene.fog = new THREE.FogExp2(bgHex, 0.012);
+
+    this.controls.minDistance = 4;
+    this.controls.maxDistance = 38;
+    this.camera.position.set(0, 7.5, 16);
+    this.controls.target.set(0, 1.8, -2);
+    this.camTransition.active = false;
+  }
+
+  exitInterior() {
+    if (!this.isInsideStation) return;
+    while (this.interiorGroup.children.length > 0) {
+      this.interiorGroup.remove(this.interiorGroup.children[0]);
+    }
+    this.interiorAnimatables = [];
+    this.isInsideStation = false;
+    this.currentInteriorId = null;
+    this.macroGroup.visible = true;
+    if (this.labelsLayer) {
+      this.labelsLayer.style.display = this.showLabels ? 'block' : 'none';
+    }
+
+    this.scene.background = new THREE.Color('#050814');
+    this.scene.fog = new THREE.FogExp2('#050814', 0.0055);
+    this.controls.minDistance = 7;
+    this.controls.maxDistance = 120;
+    this.setPresetView('overview');
   }
 
   playSoulJourney() {
@@ -517,9 +584,9 @@ export class PlanScene {
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
-      if (hits.length > 0) {
+      if (hits.length > 0 && !this.isInsideStation) {
         const st = hits[0].object.userData.station;
-        this.focusStation(st.id);
+        this.enterStation(st.id);
         this.onSelectStation?.(st);
       }
     });
@@ -604,8 +671,16 @@ export class PlanScene {
       }
     }
 
+    if (this.isInsideStation) {
+      for (const fn of this.interiorAnimatables) {
+        fn(elapsed, dt);
+      }
+    }
+
     this.controls.update();
-    this.updateLabels();
+    if (!this.isInsideStation) {
+      this.updateLabels();
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

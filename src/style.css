@@ -168,6 +168,10 @@ body,
   color: var(--accent);
 }
 
+.hidden-btn {
+  display: none !important;
+}
+
 .full-width {
   width: 100%;
   margin-top: 12px;

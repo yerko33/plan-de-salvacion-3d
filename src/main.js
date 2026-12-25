@@ -35,8 +35,16 @@ let tourIndex = 0;
 let tourPlaying = false;
 let tourTimer = null;
 
+const btnExitInterior = document.getElementById('btn-exit-interior');
+let currentStationId = STATIONS[0].id;
+
+function updateInteriorUI(isInside) {
+  btnExitInterior.classList.toggle('hidden-btn', !isInside);
+}
+
 function renderInspector(station) {
   if (!station) return;
+  currentStationId = station.id;
   if (window.innerWidth <= 900) {
     simPanel.classList.add('hidden');
   }
@@ -79,9 +87,21 @@ const scene3D = new PlanScene(container, {
   onSelectStation: (station) => {
     stopTour();
     renderInspector(station);
-    scene3D.setSoulAtStation(station.id);
+    updateInteriorUI(scene3D.isInsideStation);
   },
   onHoverStation: () => {}
+});
+
+btnExitInterior.addEventListener('click', () => {
+  scene3D.exitInterior();
+  updateInteriorUI(false);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && scene3D.isInsideStation) {
+    scene3D.exitInterior();
+    updateInteriorUI(false);
+  }
 });
 
 // Construir línea de tiempo inferior con las etapas principales
@@ -95,9 +115,9 @@ TOUR_SEQUENCE.forEach((id, idx) => {
   btn.addEventListener('click', () => {
     stopTour();
     tourIndex = idx;
-    scene3D.focusStation(st.id);
-    scene3D.setSoulAtStation(st.id);
+    scene3D.enterStation(st.id);
     renderInspector(st);
+    updateInteriorUI(true);
   });
   timelineEl.appendChild(btn);
 });
@@ -107,6 +127,10 @@ function goToTourStep(idx) {
   const stId = TOUR_SEQUENCE[tourIndex];
   const st = STATIONS.find((s) => s.id === stId);
   if (!st) return;
+  if (scene3D.isInsideStation) {
+    scene3D.exitInterior();
+    updateInteriorUI(false);
+  }
   scene3D.focusStation(st.id);
   scene3D.setSoulAtStation(st.id);
   renderInspector(st);
@@ -149,6 +173,10 @@ btnTourNext.addEventListener('click', () => {
 document.querySelectorAll('[data-preset]').forEach((btn) => {
   btn.addEventListener('click', () => {
     stopTour();
+    if (scene3D.isInsideStation) {
+      scene3D.exitInterior();
+      updateInteriorUI(false);
+    }
     document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     scene3D.setPresetView(btn.dataset.preset);
@@ -219,6 +247,10 @@ function updateSimulation() {
 
 btnAnimateSoul.addEventListener('click', () => {
   stopTour();
+  if (scene3D.isInsideStation) {
+    scene3D.exitInterior();
+    updateInteriorUI(false);
+  }
   scene3D.setPresetView('overview');
   scene3D.playSoulJourney();
 });
