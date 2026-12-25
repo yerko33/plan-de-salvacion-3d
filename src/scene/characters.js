@@ -1,9 +1,190 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getFabricTexture } from './textures.js';
+
+const MODEL_CACHE = new Map();
+let preloadPromise = null;
+
+const ARCHETYPE_FILES = {
+  male: 'models/char_male.glb',
+  female: 'models/char_female.glb',
+  jesus: 'models/char_jesus.glb',
+  angel: 'models/char_angel.glb',
+  lucifer: 'models/char_lucifer.glb'
+};
+
+/**
+ * Precarga los modelos de personajes exportados desde Blender (.glb)
+ * para instanciarlos sincrónicamente en las escenas.
+ */
+export function preloadCharacterModels() {
+  if (preloadPromise) return preloadPromise;
+  const loader = new GLTFLoader();
+  const base = import.meta.env?.BASE_URL || '/';
+  const entries = Object.entries(ARCHETYPE_FILES).map(([key, relPath]) =>
+    new Promise((resolve) => {
+      loader.load(
+        `${base}${relPath}`,
+        (gltf) => {
+          MODEL_CACHE.set(key, gltf.scene);
+          resolve();
+        },
+        undefined,
+        () => resolve() // Fallback procedural si falla la carga
+      );
+    })
+  );
+  preloadPromise = Promise.all(entries);
+  return preloadPromise;
+}
+
+// Iniciar precarga automáticamente al importar el módulo
+preloadCharacterModels();
+
+function pickArchetype({ robeColor, hasBeard, hasLongHair, hasWings, gender }) {
+  if (hasWings) {
+    const c = new THREE.Color(robeColor);
+    const luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+    return luma < 0.3 ? 'lucifer' : 'angel';
+  }
+  if (hasBeard && hasLongHair) return 'jesus';
+  if (gender === 'female') return 'female';
+  return 'male';
+}
+
+function createFromBlenderGLB(archetype, opts) {
+  const template = MODEL_CACHE.get(archetype);
+  if (!template) return null;
+
+  const {
+    robeColor,
+    skinColor,
+    hairColor,
+    sashColor,
+    emissive,
+    emissiveIntensity,
+    scale,
+    opacity,
+    isSpirit,
+    hasBeard,
+    hasLongHair,
+    gender
+  } = opts;
+
+  const group = new THREE.Group();
+  const modelRoot = template.clone(true);
+  group.add(modelRoot);
+
+  const transparent = opacity < 1;
+  const robeMat = new THREE.MeshStandardMaterial({
+    color: robeColor,
+    map: isSpirit ? null : getFabricTexture(robeColor),
+    emissive,
+    emissiveIntensity,
+    roughness: isSpirit ? 0.35 : 0.72,
+    metalness: 0.04,
+    transparent,
+    opacity
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: isSpirit ? robeColor : skinColor,
+    emissive: isSpirit ? emissive : '#3b1c0a',
+    emissiveIntensity: isSpirit ? emissiveIntensity * 0.72 : 0.06,
+    roughness: 0.45,
+    metalness: 0.02,
+    transparent,
+    opacity
+  });
+
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: isSpirit ? robeColor : hairColor,
+    emissive: isSpirit ? emissive : '#000000',
+    emissiveIntensity: isSpirit ? emissiveIntensity * 0.5 : 0,
+    roughness: 0.8,
+    transparent,
+    opacity
+  });
+
+  const sashMat = sashColor
+    ? new THREE.MeshStandardMaterial({
+        color: sashColor,
+        emissive: sashColor,
+        emissiveIntensity: 0.3,
+        roughness: 0.6,
+        transparent,
+        opacity
+      })
+    : robeMat;
+
+  modelRoot.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    const matName = obj.material?.name || '';
+    if (matName.startsWith('RobeMat')) obj.material = robeMat;
+    else if (matName.startsWith('SkinMat')) obj.material = skinMat;
+    else if (matName.startsWith('HairMat')) obj.material = hairMat;
+    else if (matName.startsWith('SashMat')) obj.material = sashMat;
+    else if (obj.material) {
+      obj.material = obj.material.clone();
+      if (transparent) {
+        obj.material.transparent = true;
+        obj.material.opacity = opacity;
+      }
+    }
+  });
+
+  const findNode = (name) => modelRoot.getObjectByName(name);
+  const sashObj = findNode('sash');
+  if (sashObj && !sashColor) sashObj.visible = false;
+  const beardObj = findNode('beard');
+  if (beardObj && !hasBeard) beardObj.visible = false;
+  const hairLongObj = findNode('hairLong');
+  if (hairLongObj && !hasLongHair && gender !== 'female') hairLongObj.visible = false;
+
+  const hipPivot = findNode('hipPivot') || new THREE.Group();
+  const torsoPivot = findNode('torsoPivot') || new THREE.Group();
+  const skirt = findNode('skirt') || new THREE.Group();
+  const head = findNode('headGroup') || new THREE.Group();
+
+  const leftArm = {
+    shoulder: findNode('leftArm_shoulder') || new THREE.Group(),
+    elbow: findNode('leftArm_elbow') || new THREE.Group()
+  };
+  const rightArm = {
+    shoulder: findNode('rightArm_shoulder') || new THREE.Group(),
+    elbow: findNode('rightArm_elbow') || new THREE.Group()
+  };
+  const leftLeg = {
+    legPivot: findNode('leftLeg_legPivot') || new THREE.Group(),
+    kneePivot: findNode('leftLeg_kneePivot') || new THREE.Group()
+  };
+  const rightLeg = {
+    legPivot: findNode('rightLeg_legPivot') || new THREE.Group(),
+    kneePivot: findNode('rightLeg_kneePivot') || new THREE.Group()
+  };
+
+  group.scale.setScalar(scale);
+
+  return {
+    group,
+    hipPivot,
+    torsoPivot,
+    skirt,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    head,
+    phase: Math.random() * Math.PI * 2
+  };
+}
 
 /**
  * Crea un personaje 3D articulado con rostro detallado (ojos, cejas, nariz, boca, cabello/barba),
  * torso, cadera, brazos con codos y piernas con rodillas para poses realistas.
+ * Usa los modelos .glb de Blender cuando están cargados, con fallback procedural.
  */
 export function createRealisticCharacter({
   robeColor = '#f1f5f9',
@@ -20,6 +201,24 @@ export function createRealisticCharacter({
   hasWings = false,
   gender = 'male'
 } = {}) {
+  const archetype = pickArchetype({ robeColor, hasBeard, hasLongHair, hasWings, gender });
+  const glbChar = createFromBlenderGLB(archetype, {
+    robeColor,
+    skinColor,
+    hairColor,
+    sashColor,
+    emissive,
+    emissiveIntensity,
+    scale,
+    opacity,
+    isSpirit,
+    hasBeard,
+    hasLongHair,
+    hasWings,
+    gender
+  });
+  if (glbChar) return glbChar;
+
   const group = new THREE.Group();
   const transparent = opacity < 1;
 

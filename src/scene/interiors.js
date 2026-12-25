@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
 import {
   getMarbleTexture,
@@ -8,6 +9,36 @@ import {
   getEarthTexture,
   getBookPageTexture
 } from './textures.js';
+
+const STAGE_CACHE = new Map();
+const STAGE_LOADER = new GLTFLoader();
+
+function loadStageGLB(relPath, targetGroup) {
+  const base = import.meta.env?.BASE_URL || '/';
+  const attach = (scene) => {
+    const clone = scene.clone(true);
+    clone.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    targetGroup.add(clone);
+  };
+  if (STAGE_CACHE.has(relPath)) {
+    attach(STAGE_CACHE.get(relPath));
+    return true;
+  }
+  STAGE_LOADER.load(`${base}${relPath}`, (gltf) => {
+    STAGE_CACHE.set(relPath, gltf.scene);
+    attach(gltf.scene);
+  });
+  return false;
+}
+
+STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}models/stage_premortal.glb`, (gltf) => {
+  STAGE_CACHE.set('models/stage_premortal.glb', gltf.scene);
+});
 
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
   const g = new THREE.Group();
@@ -239,41 +270,10 @@ export function buildInteriorScene(stationId) {
 
   switch (stationId) {
     case 'premortal': {
-      // Concilio en los Cielos (referencia: anfiteatro celestial semicircular, Padre elevado, Jehová y Lucifer)
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(20, 64),
-        new THREE.MeshStandardMaterial({
-          color: '#1c2b4b',
-          emissive: '#ffd97d',
-          emissiveIntensity: 0.14,
-          roughness: 0.22,
-          metalness: 0.3
-        })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
-
-      // Gradas semicirculares del Concilio
-      for (let i = 0; i < 3; i++) {
-        const tier = new THREE.Mesh(
-          new THREE.RingGeometry(6 + i * 3.5, 9 + i * 3.5, 48, 1, -Math.PI * 0.15, Math.PI * 1.3),
-          new THREE.MeshStandardMaterial({
-            color: '#2c3e66',
-            emissive: '#ffe89c',
-            emissiveIntensity: 0.08,
-            side: THREE.DoubleSide
-          })
-        );
-        tier.rotation.x = -Math.PI / 2;
-        tier.position.y = 0.15 + i * 0.3;
-        root.add(tier);
-      }
+      // Concilio en los Cielos: escenario arquitectónico modelado en Blender
+      loadStageGLB('models/stage_premortal.glb', root);
 
       root.add(createLightShaft(0, 8, -5.5, 2.5, 6.2, 16, '#fff3b0', 0.16));
-
-      const throne = createThrone('#ffe066', 1.2);
-      throne.position.set(0, 0.2, -5.5);
-      root.add(throne);
 
       const father = createRealisticCharacter({
         robeColor: '#ffffff',
