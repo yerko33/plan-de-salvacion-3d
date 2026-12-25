@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El Plan de Salvación — Simulador 3D</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container"></div>
+      <div id="labels-layer"></div>
+
+      <!-- Barra superior -->
+      <header class="top-bar glass">
+        <div class="brand">
+          <span class="brand-icon">✦</span>
+          <div>
+            <h1>El Plan de Salvación</h1>
+            <p>Simulador 3D • Predicad Mi Evangelio &amp; Principios del Evangelio</p>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <div class="btn-group" role="group" aria-label="Vistas rápidas">
+            <button class="btn active" data-preset="overview">Vista General</button>
+            <button class="btn" data-preset="exaltation">Exaltación</button>
+            <button class="btn" data-preset="kingdoms">Reinos de Gloria</button>
+          </div>
+
+          <button id="btn-toggle-sim" class="btn btn-accent">Simular Albedrío</button>
+          <button id="btn-toggle-labels" class="btn active" title="Mostrar u ocultar etiquetas 3D">Etiquetas</button>
+          <button id="btn-toggle-audio" class="btn" title="Ambiente sonoro opcional">Audio: Off</button>
+        </div>
+      </header>
+
+      <!-- Panel Simulador de Albedrío (izquierda) -->
+      <aside id="sim-panel" class="sim-panel glass hidden">
+        <div class="panel-header">
+          <h2>Simulador de Albedrío</h2>
+          <button id="btn-close-sim" class="icon-btn" aria-label="Cerrar simulador">✕</button>
+        </div>
+        <p class="panel-desc">
+          Explora cómo nuestras decisiones, el arrepentimiento y la Expiación de Jesucristo trazan nuestro destino eterno.
+        </p>
+
+        <div class="sim-controls">
+          <label class="toggle-row">
+            <input type="checkbox" id="sim-covenants" checked />
+            <span>
+              <strong>Convenios en la Vida Terrenal</strong>
+              <small>Fe, arrepentimiento, bautismo y sellamiento en el templo</small>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="sim-atonement" checked />
+            <span>
+              <strong>Aplicar la Expiación de Cristo</strong>
+              <small>Redención de la muerte física y espiritual</small>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="sim-vicarious" checked />
+            <span>
+              <strong>Obra Misional y Templo Vicario</strong>
+              <small>Aceptar el Evangelio en el mundo de los espíritus</small>
+            </span>
+          </label>
+        </div>
+
+        <div id="sim-outcome" class="sim-outcome">
+          <span class="outcome-label">Destino proyectado:</span>
+          <strong id="sim-outcome-title">Reino Celestial y Exaltación</strong>
+          <p id="sim-outcome-desc">Mediante la Expiación y los convenios fieles, el alma hereda la vida eterna en la presencia de Dios.</p>
+        </div>
+
+        <button id="btn-animate-soul" class="btn btn-primary full-width">▶ Animar Viaje del Alma</button>
+      </aside>
+
+      <!-- Panel Inspector Doctrinal (derecha) -->
+      <aside id="inspector-panel" class="inspector-panel glass">
+        <div class="panel-header">
+          <span id="insp-category" class="badge">Origen Eterno</span>
+          <button id="btn-close-inspector" class="icon-btn" aria-label="Cerrar panel">✕</button>
+        </div>
+        <h2 id="insp-title">Vida Preterrenal</h2>
+        <p id="insp-subtitle" class="subtitle">Nuestro hogar celestial y el Concilio en los Cielos</p>
+
+        <div class="insp-body">
+          <p id="insp-summary" class="summary"></p>
+
+          <h3>Puntos doctrinales clave</h3>
+          <ul id="insp-points" class="key-points"></ul>
+
+          <h3>Escrituras de referencia</h3>
+          <div id="insp-scriptures" class="scriptures"></div>
+
+          <h3>Fuentes oficiales</h3>
+          <ul id="insp-sources" class="sources"></ul>
+        </div>
+      </aside>
+
+      <!-- Barra inferior: Tour Guiado y Línea de Tiempo -->
+      <footer class="bottom-bar glass">
+        <div class="tour-controls">
+          <button id="btn-tour-prev" class="btn" title="Etapa anterior">◀</button>
+          <button id="btn-tour-play" class="btn btn-primary">▶ Tour Guiado</button>
+          <button id="btn-tour-next" class="btn" title="Siguiente etapa">▶</button>
+        </div>
+
+        <div id="timeline" class="timeline" aria-label="Etapas del Plan de Salvación"></div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
