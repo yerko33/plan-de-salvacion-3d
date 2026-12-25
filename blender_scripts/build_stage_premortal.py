@@ -139,8 +139,8 @@ def build_premortal_stage():
     mat_floor = make_mat("CelestialFloorMat", (0.11, 0.17, 0.32), roughness=0.20, metallic=0.25)
     mat_tier = make_mat("TierMarbleMat", (0.18, 0.25, 0.42), roughness=0.28, metallic=0.15)
     mat_marble = make_mat("WhiteMarbleMat", (0.93, 0.92, 0.89), roughness=0.22, metallic=0.05)
-    mat_gold = make_mat("CelestialGoldMat", (0.92, 0.75, 0.30), roughness=0.22, metallic=0.88, emission=(0.95, 0.78, 0.30), emission_strength=0.35)
-    mat_glow = make_mat("CelestialGlowMat", (1.0, 0.95, 0.78), roughness=0.1, emission=(1.0, 0.92, 0.65), emission_strength=2.2)
+    mat_gold = make_mat("CelestialGoldMat", (0.92, 0.75, 0.30), roughness=0.22, metallic=0.88, emission=(0.95, 0.78, 0.30), emission_strength=0.10)
+    mat_glow = make_mat("CelestialGlowMat", (1.0, 0.95, 0.78), roughness=0.1, emission=(1.0, 0.92, 0.65), emission_strength=0.90)
 
     # Note: In Blender Z-up, -Y corresponds to Three.js +Z, and +Y corresponds to Three.js -Z!
     # So Three.js (x=0, z=-5.5) is Blender (x=0, y=5.5).

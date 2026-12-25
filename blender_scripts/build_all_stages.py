@@ -201,9 +201,9 @@ def build_stage(stage_id):
 
     elif stage_id == "celestial":
         # Radiant Crystal & Gold Celestial City Terrace
-        mat_floor = make_mat("CelFloor", (0.97, 0.95, 0.88), roughness=0.12, metallic=0.18)
-        mat_gold = make_mat("CelGold", (0.98, 0.82, 0.28), roughness=0.16, metallic=0.92, emission=(1.0, 0.85, 0.30), emission_strength=0.35)
-        mat_glow = make_mat("CelGlow", (1.0, 0.98, 0.82), emission=(1.0, 0.95, 0.70), emission_strength=2.5)
+        mat_floor = make_mat("CelFloor", (0.93, 0.90, 0.84), roughness=0.16, metallic=0.15)
+        mat_gold = make_mat("CelGold", (0.95, 0.78, 0.28), roughness=0.20, metallic=0.90, emission=(1.0, 0.85, 0.30), emission_strength=0.10)
+        mat_glow = make_mat("CelGlow", (1.0, 0.96, 0.80), emission=(1.0, 0.93, 0.68), emission_strength=0.95)
         add_floor("CelestialFloor", 20.5, mat_floor)
         for r in (5.0, 9.5, 14.5):
             bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=0.055, major_segments=64, minor_segments=8, location=(0, 0, 0.01))

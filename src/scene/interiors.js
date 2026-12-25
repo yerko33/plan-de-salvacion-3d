@@ -295,10 +295,10 @@ export function buildInteriorScene(stationId) {
   let subSteps = null;
   let setSubStep = null;
 
-  const hemi = new THREE.HemisphereLight('#ffffff', '#1b263b', 0.95);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#1b263b', 0.65);
   root.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight('#fff5d6', 1.45);
+  const keyLight = new THREE.DirectionalLight('#fff5d6', 1.05);
   keyLight.position.set(10, 18, 12);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = 2048;
@@ -326,7 +326,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.9,
+        emissiveIntensity: 0.35,
         scale: 1.35,
         hasBeard: true,
         hasLongHair: true,
@@ -342,7 +342,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.30,
         scale: 1.18,
         hasBeard: true,
         hasLongHair: true,
@@ -380,7 +380,7 @@ export function buildInteriorScene(stationId) {
           robeColor: '#e2ecff',
           sashColor: isAngel ? '#ffd97d' : null,
           emissive: '#ffd97d',
-          emissiveIntensity: 0.4,
+          emissiveIntensity: 0.18,
           scale: 0.8,
           hasWings: isAngel,
           isSpirit: true,
@@ -1508,7 +1508,7 @@ export function buildInteriorScene(stationId) {
     case 'celestial': {
       // Reino Celestial: terraza de cristal y oro de Blender
       loadStageGLB('models/stage_celestial.glb', root);
-      const celestialGlow = new THREE.PointLight('#fff3b0', 5.5, 55);
+      const celestialGlow = new THREE.PointLight('#fff3b0', 2.4, 55);
       celestialGlow.position.set(0, 12, -6);
       root.add(celestialGlow);
 

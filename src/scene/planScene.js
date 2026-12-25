@@ -71,7 +71,7 @@ export class PlanScene {
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.container.appendChild(this.renderer.domElement);
@@ -83,7 +83,7 @@ export class PlanScene {
     this.scene.fog = new THREE.FogExp2('#050814', 0.0055);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.28;
     pmrem.dispose();
 
     this.scene.add(this.macroGroup);
@@ -97,9 +97,9 @@ export class PlanScene {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(this.container.clientWidth, this.container.clientHeight),
-      0.32,
-      0.45,
-      0.86
+      0.15,
+      0.35,
+      0.94
     );
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
