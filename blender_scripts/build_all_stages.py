@@ -232,6 +232,26 @@ def build_stage(stage_id):
         bpy.context.active_object.data.materials.append(mat_silver)
         add_colonnade("TelCol", 15.0, 8, 15, 165, 7.2, mat_stone, mat_silver, mat_glow)
 
+    elif stage_id == "rebellion":
+        # Shattered obsidian & crimson sky-citadel for War in Heaven
+        mat_floor = make_mat("RebFloor", (0.09, 0.05, 0.08), roughness=0.45, metallic=0.35)
+        mat_basalt = make_mat("RebBasalt", (0.16, 0.08, 0.12), roughness=0.65)
+        mat_crimson = make_mat("RebCrimson", (0.65, 0.08, 0.10), roughness=0.30, metallic=0.6, emission=(0.80, 0.10, 0.12), emission_strength=0.6)
+        mat_ember = make_mat("RebEmber", (1.0, 0.25, 0.15), emission=(1.0, 0.20, 0.10), emission_strength=2.4)
+        add_floor("RebellionFloor", 18.5, mat_floor)
+        bpy.ops.mesh.primitive_torus_add(major_radius=6.2, minor_radius=0.06, major_segments=64, minor_segments=8, location=(0, 0, 0.01))
+        bpy.context.active_object.data.materials.append(mat_crimson)
+        add_colonnade("RebCol", 15.2, 8, 15, 165, 7.5, mat_basalt, mat_crimson, mat_ember)
+
+    elif stage_id == "outer-darkness":
+        # Abyssal obsidian void terrace with dim crimson embers
+        mat_floor = make_mat("OuterFloor", (0.04, 0.04, 0.06), roughness=0.75, metallic=0.15)
+        mat_obs = make_mat("OuterObsidian", (0.08, 0.07, 0.10), roughness=0.65)
+        mat_iron = make_mat("OuterIron", (0.18, 0.14, 0.16), roughness=0.45, metallic=0.80)
+        mat_dim = make_mat("OuterDim", (0.45, 0.08, 0.08), emission=(0.45, 0.06, 0.06), emission_strength=1.2)
+        add_floor("OuterDarknessFloor", 18.0, mat_floor)
+        add_colonnade("OuterCol", 14.5, 7, 20, 160, 7.0, mat_obs, mat_iron, mat_dim)
+
 
 def export_all_stages(out_dir):
     os.makedirs(out_dir, exist_ok=True)
@@ -239,6 +259,7 @@ def export_all_stages(out_dir):
         "fall", "veil", "mortal", "atonement",
         "spirit-paradise", "spirit-prison", "resurrection",
         "celestial", "terrestrial", "telestial",
+        "rebellion", "outer-darkness",
     ]
     exported = []
     for st in stages:

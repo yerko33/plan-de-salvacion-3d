@@ -37,8 +37,8 @@ function loadStageGLB(relPath, targetGroup) {
 }
 
 [
-  'premortal', 'creation', 'fall', 'veil', 'mortal', 'atonement',
-  'spirit-paradise', 'spirit-prison', 'resurrection', 'celestial', 'terrestrial', 'telestial'
+  'premortal', 'rebellion', 'creation', 'fall', 'veil', 'mortal', 'atonement',
+  'spirit-paradise', 'spirit-prison', 'resurrection', 'celestial', 'terrestrial', 'telestial', 'outer-darkness'
 ].forEach((id) => {
   const path = `models/stage_${id}.glb`;
   STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}${path}`, (gltf) => {
@@ -46,8 +46,19 @@ function loadStageGLB(relPath, targetGroup) {
   });
 });
 
+['pillar', 'throne', 'tree', 'house_ornate', 'house_simple'].forEach((prop) => {
+  const path = `models/prop_${prop}.glb`;
+  STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}${path}`, (gltf) => {
+    STAGE_CACHE.set(path, gltf.scene);
+  });
+});
+
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
   const g = new THREE.Group();
+  if (loadStageGLB('models/prop_pillar.glb', g)) {
+    g.scale.set(radius / 0.4, height / 10, radius / 0.4);
+    return g;
+  }
   const mat = new THREE.MeshStandardMaterial({
     color,
     emissive,
@@ -80,6 +91,10 @@ function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = 
 
 function createThrone(glowColor = '#ffe066', scale = 1) {
   const g = new THREE.Group();
+  if (loadStageGLB('models/prop_throne.glb', g)) {
+    g.scale.setScalar(scale);
+    return g;
+  }
   const marbleMat = new THREE.MeshStandardMaterial({
     color: '#fffdf7',
     map: getMarbleTexture('#fffdf7', '#e2d9c8'),
@@ -125,6 +140,25 @@ function createThrone(glowColor = '#ffe066', scale = 1) {
 
 function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', fruitColor = null, scale = 1 } = {}) {
   const g = new THREE.Group();
+  if (loadStageGLB('models/prop_tree.glb', g)) {
+    g.traverse((obj) => {
+      if (obj.isMesh && obj.material?.name?.startsWith('TreeFoliage')) {
+        obj.material = obj.material.clone();
+        obj.material.color.set(foliageColor);
+      }
+    });
+    if (fruitColor) {
+      const fMat = new THREE.MeshStandardMaterial({ color: fruitColor, emissive: fruitColor, emissiveIntensity: 0.7 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), fMat);
+        fruit.position.set(Math.cos(a) * 1.15, 2.55 + (i % 2) * 0.35, Math.sin(a) * 1.15);
+        g.add(fruit);
+      }
+    }
+    g.scale.setScalar(scale);
+    return g;
+  }
   const trunkMat = new THREE.MeshStandardMaterial({ color: trunkColor, roughness: 0.92 });
   const leafMat = new THREE.MeshStandardMaterial({ color: foliageColor, roughness: 0.78 });
 
@@ -168,6 +202,11 @@ function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', 
 
 function createHouse({ ornate = true, wallColor = '#fffdf7', roofColor = '#ffd97d', emissive = '#ffe8a3', scale = 1 } = {}) {
   const g = new THREE.Group();
+  const propKey = ornate ? 'models/prop_house_ornate.glb' : 'models/prop_house_simple.glb';
+  if (loadStageGLB(propKey, g)) {
+    g.scale.setScalar(scale);
+    return g;
+  }
   const wallMat = new THREE.MeshStandardMaterial({
     color: wallColor,
     map: ornate ? getMarbleTexture(wallColor, '#e2d9c8') : getStoneTexture(wallColor, '#94a3b8'),
@@ -379,7 +418,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'rebellion': {
-      // Expulsión de Lucifer y sus seguidores por Dios hacia la tierra
+      // Expulsión de Lucifer y sus seguidores por Dios hacia la tierra + ciudadela de Blender
+      loadStageGLB('models/stage_rebellion.glb', root);
       const topLight = new THREE.PointLight('#fff3b0', 4, 30);
       topLight.position.set(0, 11, -3);
       root.add(topLight);
@@ -1659,7 +1699,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'outer-darkness': {
-      // Tinieblas de afuera: personajes representativos en actitud de llanto y lamentos
+      // Tinieblas de afuera: plataforma abismal de obsidiana de Blender
+      loadStageGLB('models/stage_outer-darkness.glb', root);
       const dimLight = new THREE.PointLight('#495057', 1.8, 22);
       dimLight.position.set(0, 6, 3);
       root.add(dimLight);
