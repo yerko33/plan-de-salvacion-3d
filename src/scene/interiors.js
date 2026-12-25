@@ -1,119 +1,20 @@
 import * as THREE from 'three';
+import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
 
-/**
- * Crea un personaje 3D articulado con túnica, torso, hombros, brazos pivotados y cabeza,
- * devolviendo referencias para animar gestos, caminata o alabanza.
- */
-function createArticulatedFigure({
-  robeColor = '#f1f5f9',
-  skinColor = '#f3d5b5',
-  sashColor = null,
-  emissive = '#ffe8a3',
-  emissiveIntensity = 0.25,
-  scale = 1,
-  opacity = 1,
-  isSpirit = false
-} = {}) {
-  const group = new THREE.Group();
-  const transparent = opacity < 1;
-
-  const robeMat = new THREE.MeshStandardMaterial({
-    color: robeColor,
-    emissive,
-    emissiveIntensity,
-    roughness: 0.45,
-    metalness: 0.08,
-    transparent,
-    opacity
-  });
-
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: isSpirit ? robeColor : skinColor,
-    emissive: isSpirit ? emissive : '#000000',
-    emissiveIntensity: isSpirit ? emissiveIntensity * 0.8 : 0,
-    roughness: 0.55,
-    transparent,
-    opacity
-  });
-
-  // Faldón / túnica inferior
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.31, 0.78, 16), robeMat);
-  skirt.position.y = 0.39;
-  group.add(skirt);
-
-  // Torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.17, 0.5, 16), robeMat);
-  torso.position.y = 0.98;
-  group.add(torso);
-
-  // Manto o banda opcional
-  if (sashColor) {
-    const sash = new THREE.Mesh(
-      new THREE.TorusGeometry(0.19, 0.035, 8, 24),
-      new THREE.MeshStandardMaterial({ color: sashColor, emissive: sashColor, emissiveIntensity: 0.35 })
-    );
-    sash.position.y = 1.04;
-    sash.rotation.x = Math.PI / 2.6;
-    group.add(sash);
-  }
-
-  // Brazos pivotados desde los hombros
-  const makeArm = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.25, 1.18, 0);
-
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.48, 10), robeMat);
-    sleeve.position.y = -0.22;
-    pivot.add(sleeve);
-
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), skinMat);
-    hand.position.y = -0.47;
-    pivot.add(hand);
-
-    group.add(pivot);
-    return pivot;
-  };
-
-  const leftArm = makeArm(-1);
-  const rightArm = makeArm(1);
-
-  // Cabeza
-  const headGroup = new THREE.Group();
-  headGroup.position.y = 1.38;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 16), skinMat);
-  headGroup.add(head);
-
-  if (!isSpirit) {
-    const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.162, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-      new THREE.MeshStandardMaterial({ color: '#3d2b1f', roughness: 0.8 })
-    );
-    hair.rotation.x = -0.2;
-    headGroup.add(hair);
-  }
-  group.add(headGroup);
-
-  group.scale.setScalar(scale);
-  return { group, leftArm, rightArm, head: headGroup, phase: Math.random() * Math.PI * 2 };
-}
-
-/**
- * Crea una columna arquitectónica clásica con basa, fuste y capitel
- */
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color,
     emissive,
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.16,
     roughness: 0.25,
     metalness: 0.15
   });
   const goldMat = new THREE.MeshStandardMaterial({
     color: '#ffd97d',
     emissive: '#ffb703',
-    emissiveIntensity: 0.3,
-    roughness: 0.2,
+    emissiveIntensity: 0.28,
+    roughness: 0.22,
     metalness: 0.6
   });
 
@@ -123,14 +24,10 @@ function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = 
   shaft.position.y = height / 2;
   const cap = new THREE.Mesh(new THREE.BoxGeometry(radius * 3.1, 0.55, radius * 3.1), goldMat);
   cap.position.y = height - 0.27;
-
   g.add(base, shaft, cap);
   return g;
 }
 
-/**
- * Crea un trono majestuoso con gradas de mármol, apoyabrazos dorados y halo
- */
 function createThrone(glowColor = '#ffe066', scale = 1) {
   const g = new THREE.Group();
   const marbleMat = new THREE.MeshStandardMaterial({
@@ -148,14 +45,12 @@ function createThrone(glowColor = '#ffe066', scale = 1) {
     metalness: 0.65
   });
 
-  // Gradas
   for (let i = 0; i < 4; i++) {
     const step = new THREE.Mesh(new THREE.CylinderGeometry(3.8 - i * 0.55, 4.0 - i * 0.55, 0.32, 32), marbleMat);
     step.position.y = i * 0.32;
     g.add(step);
   }
 
-  // Asiento, respaldo y apoyabrazos
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 1.4), goldMat);
   seat.position.set(0, 1.4, 0);
   const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.0, 0.28), marbleMat);
@@ -166,7 +61,6 @@ function createThrone(glowColor = '#ffe066', scale = 1) {
   const armR = armL.clone();
   armR.position.x = 0.85;
 
-  // Halo detrás del trono
   const halo = new THREE.Mesh(
     new THREE.TorusGeometry(2.6, 0.08, 12, 64),
     new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.9 })
@@ -178,9 +72,6 @@ function createThrone(glowColor = '#ffe066', scale = 1) {
   return g;
 }
 
-/**
- * Crea un árbol detallado con tronco, ramas y follaje en racimos
- */
 function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', fruitColor = null, scale = 1 } = {}) {
   const g = new THREE.Group();
   const trunkMat = new THREE.MeshStandardMaterial({ color: trunkColor, roughness: 0.92 });
@@ -221,10 +112,51 @@ function createDetailedTree({ trunkColor = '#4a3525', foliageColor = '#2d6a4f', 
   return g;
 }
 
-/**
- * Haz de luz volumétrico suave
- */
-function createLightShaft(x, y, z, topR, botR, height, color = '#fff3b0', opacity = 0.11) {
+function createHouse({ ornate = true, wallColor = '#fffdf7', roofColor = '#ffd97d', emissive = '#ffe8a3', scale = 1 } = {}) {
+  const g = new THREE.Group();
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: wallColor,
+    emissive,
+    emissiveIntensity: ornate ? 0.25 : 0.08,
+    roughness: ornate ? 0.2 : 0.6
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: roofColor,
+    emissive: ornate ? '#ffb703' : '#000000',
+    emissiveIntensity: ornate ? 0.25 : 0,
+    roughness: 0.35
+  });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.2), wallMat);
+  body.position.y = 0.9;
+  g.add(body);
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.15, 4), roofMat);
+  roof.position.y = 2.38;
+  roof.rotation.y = Math.PI / 4;
+  g.add(roof);
+
+  // Puerta luminosa
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 1.0, 0.08),
+    new THREE.MeshStandardMaterial({ color: ornate ? '#fff3b0' : '#495057', emissive: ornate ? '#ffd97d' : '#000000', emissiveIntensity: 0.5 })
+  );
+  door.position.set(0, 0.5, 1.11);
+  g.add(door);
+
+  if (ornate) {
+    [-0.95, 0.95].forEach((x) => {
+      const col = createPillar(1.85, 0.1, '#ffffff', '#ffe8a3');
+      col.position.set(x, 0, 1.2);
+      g.add(col);
+    });
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+function createLightShaft(x, y, z, topR, botR, height, color = '#fff3b0', opacity = 0.12) {
   const mesh = new THREE.Mesh(
     new THREE.CylinderGeometry(topR, botR, height, 24, 1, true),
     new THREE.MeshBasicMaterial({
@@ -240,11 +172,19 @@ function createLightShaft(x, y, z, topR, botR, height, color = '#fff3b0', opacit
 }
 
 /**
- * Construye el diorama 3D interior realista y animado para cada etapa.
+ * Construye el diorama 3D interior para cada etapa, devolviendo:
+ * - root: THREE.Group
+ * - animatables: Array de funciones (t, dt)
+ * - interactiveObjects: Array de { mesh, onClick }
+ * - subSteps: Array opcional de sub-etapas / escenas interactivas para la UI
+ * - setSubStep: Función opcional (idx) => void
  */
 export function buildInteriorScene(stationId) {
   const root = new THREE.Group();
   const animatables = [];
+  const interactiveObjects = [];
+  let subSteps = null;
+  let setSubStep = null;
 
   const hemi = new THREE.HemisphereLight('#ffffff', '#1b263b', 0.95);
   root.add(hemi);
@@ -255,235 +195,324 @@ export function buildInteriorScene(stationId) {
 
   switch (stationId) {
     case 'premortal': {
-      // Concilio en los Cielos
+      // Concilio en los Cielos (referencia: anfiteatro celestial semicircular, Padre elevado, Jehová y Lucifer)
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(19, 64),
+        new THREE.CircleGeometry(20, 64),
         new THREE.MeshStandardMaterial({
-          color: '#1b2a4a',
+          color: '#1c2b4b',
           emissive: '#ffd97d',
           emissiveIntensity: 0.14,
-          roughness: 0.2,
-          metalness: 0.35
+          roughness: 0.22,
+          metalness: 0.3
         })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
 
-      for (let r = 5; r <= 15; r += 3.2) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(r, 0.06, 10, 64),
-          new THREE.MeshBasicMaterial({ color: '#ffe89c', transparent: true, opacity: 0.5 })
+      // Gradas semicirculares del Concilio
+      for (let i = 0; i < 3; i++) {
+        const tier = new THREE.Mesh(
+          new THREE.RingGeometry(6 + i * 3.5, 9 + i * 3.5, 48, 1, -Math.PI * 0.15, Math.PI * 1.3),
+          new THREE.MeshStandardMaterial({
+            color: '#2c3e66',
+            emissive: '#ffe89c',
+            emissiveIntensity: 0.08,
+            side: THREE.DoubleSide
+          })
         );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.04;
-        root.add(ring);
+        tier.rotation.x = -Math.PI / 2;
+        tier.position.y = 0.15 + i * 0.3;
+        root.add(tier);
       }
 
-      root.add(createLightShaft(0, 7, -4.5, 2.2, 5.5, 14, '#ffe89c', 0.14));
+      root.add(createLightShaft(0, 8, -5.5, 2.5, 6.2, 16, '#fff3b0', 0.16));
 
-      const throne = createThrone('#ffe066', 1.15);
-      throne.position.set(0, 0, -4.5);
+      const throne = createThrone('#ffe066', 1.2);
+      throne.position.set(0, 0.2, -5.5);
       root.add(throne);
 
-      const father = createArticulatedFigure({
+      const father = createRealisticCharacter({
         robeColor: '#ffffff',
+        hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.95,
+        emissiveIntensity: 0.9,
         scale: 1.35,
+        hasBeard: true,
         isSpirit: true
       });
-      father.group.position.set(0, 1.35, -4.5);
+      father.group.position.set(0, 1.55, -5.5);
       root.add(father.group);
 
-      // Jesucristo (a la derecha, con gesto humilde y luminoso)
-      const jesus = createArticulatedFigure({
+      // Jehová (Jesucristo) en blanco luminoso a la derecha
+      const jehovah = createRealisticCharacter({
         robeColor: '#fffdf5',
+        hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.85,
+        emissiveIntensity: 0.75,
         scale: 1.18,
+        hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
-      jesus.group.position.set(2.4, 0, 0.5);
-      jesus.group.lookAt(0, 1.5, -4.5);
-      root.add(jesus.group);
+      jehovah.group.position.set(2.5, 0, -0.8);
+      jehovah.group.lookAt(0, 1.6, -5.5);
+      root.add(jehovah.group);
 
-      // Lucifer (a la izquierda, tono carmesí oscuro, gesto desafiante)
-      const lucifer = createArticulatedFigure({
-        robeColor: '#9e2a2b',
+      // Lucifer a la izquierda con postura orgullosa
+      const lucifer = createRealisticCharacter({
+        robeColor: '#8b2635',
+        hairColor: '#1f1614',
         emissive: '#660708',
-        emissiveIntensity: 0.45,
-        scale: 1.15,
+        emissiveIntensity: 0.4,
+        scale: 1.16,
         isSpirit: true
       });
-      lucifer.group.position.set(-2.6, 0, 0.8);
-      lucifer.group.lookAt(0, 1.5, -4.5);
+      lucifer.group.position.set(-2.6, 0, -0.5);
+      lucifer.group.lookAt(0, 1.6, -5.5);
       root.add(lucifer.group);
 
-      // Multitud de espíritus alrededor del concilio
+      // Multitud de espíritus escuchando y regocijándose
       const spirits = [];
-      for (let i = 0; i < 48; i++) {
-        const ringR = 6.2 + (i % 3) * 3.1;
-        const angle = (i / 48) * Math.PI * 2 + (i % 3) * 0.2;
-        const fig = createArticulatedFigure({
+      for (let i = 0; i < 42; i++) {
+        const tier = i % 3;
+        const r = 7.2 + tier * 3.4;
+        const angle = -Math.PI * 0.1 + ((i / 42) * Math.PI * 1.2);
+        const fig = createRealisticCharacter({
           robeColor: '#e2ecff',
           emissive: '#ffd97d',
-          emissiveIntensity: 0.45,
-          scale: 0.78,
-          opacity: 0.92,
-          isSpirit: true
+          emissiveIntensity: 0.4,
+          scale: 0.8,
+          isSpirit: true,
+          gender: i % 2 === 0 ? 'male' : 'female'
         });
-        const baseY = 0.15 + (i % 3) * 0.35;
-        fig.group.position.set(Math.cos(angle) * ringR, baseY, Math.sin(angle) * ringR);
-        fig.group.lookAt(0, 1.5, -3);
+        const baseY = 0.2 + tier * 0.3;
+        fig.group.position.set(Math.cos(angle) * r, baseY, Math.sin(angle) * r);
+        fig.group.lookAt(0, 1.8, -5.5);
         fig.baseY = baseY;
         root.add(fig.group);
         spirits.push(fig);
       }
 
       animatables.push((t) => {
-        father.rightArm.rotation.x = -0.7 + Math.sin(t * 1.2) * 0.12;
-        jesus.rightArm.rotation.x = -0.55 + Math.sin(t * 1.6) * 0.15;
-        jesus.leftArm.rotation.x = -0.35 + Math.cos(t * 1.6) * 0.1;
-        lucifer.leftArm.rotation.z = -0.45 - Math.sin(t * 2.2) * 0.25;
-        lucifer.rightArm.rotation.x = -0.9 + Math.sin(t * 2.2) * 0.2;
+        father.rightArm.shoulder.rotation.x = -0.85 + Math.sin(t * 1.1) * 0.12;
+        father.rightArm.elbow.rotation.x = -0.45;
+        jehovah.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 1.5) * 0.14;
+        jehovah.rightArm.elbow.rotation.x = -0.55;
+        jehovah.head.rotation.y = Math.sin(t * 0.8) * 0.15;
+
+        lucifer.leftArm.shoulder.rotation.set(-0.7, 0, -0.4);
+        lucifer.leftArm.elbow.rotation.x = -0.6;
+        lucifer.rightArm.shoulder.rotation.set(-1.1 + Math.sin(t * 2.2) * 0.2, 0, 0.25);
 
         spirits.forEach((f, idx) => {
-          f.group.position.y = f.baseY + Math.sin(t * 1.5 + f.phase) * 0.12;
-          // Regocijo levantando los brazos suavemente
-          const raise = -0.4 - Math.sin(t * 1.8 + idx * 0.3) * 0.45;
-          f.leftArm.rotation.x = raise;
-          f.rightArm.rotation.x = raise;
+          f.group.position.y = f.baseY + Math.sin(t * 1.5 + f.phase) * 0.08;
+          const raise = -0.5 - Math.sin(t * 1.8 + idx * 0.3) * 0.35;
+          f.leftArm.shoulder.rotation.x = raise;
+          f.rightArm.shoulder.rotation.x = raise;
+          f.leftArm.elbow.rotation.x = -0.4;
+          f.rightArm.elbow.rotation.x = -0.4;
         });
       });
       break;
     }
 
     case 'rebellion': {
-      const light = new THREE.PointLight('#d90429', 3.5, 35);
-      light.position.set(0, 7, 0);
-      root.add(light);
+      // Expulsión de Lucifer y sus seguidores por Dios hacia la tierra
+      const topLight = new THREE.PointLight('#fff3b0', 4, 30);
+      topLight.position.set(0, 11, -3);
+      root.add(topLight);
+      root.add(createLightShaft(0, 9.5, -3, 1.5, 4.2, 7, '#fff3b0', 0.2));
 
-      const base = new THREE.Mesh(
-        new THREE.CircleGeometry(15, 36),
-        new THREE.MeshStandardMaterial({ color: '#140b0e', roughness: 0.9 })
+      // Presencia / autoridad arriba
+      const authority = createRealisticCharacter({
+        robeColor: '#ffffff',
+        sashColor: '#ffd97d',
+        emissive: '#ffe89c',
+        emissiveIntensity: 1.0,
+        scale: 1.25,
+        isSpirit: true
+      });
+      authority.group.position.set(0, 7.5, -3);
+      authority.rightArm.shoulder.rotation.x = -1.1;
+      root.add(authority.group);
+
+      // Tierra oscura abajo hacia donde caen
+      const earthBelow = new THREE.Mesh(
+        new THREE.SphereGeometry(5.5, 32, 32),
+        new THREE.MeshStandardMaterial({ color: '#1b263b', roughness: 0.9 })
       );
-      base.rotation.x = -Math.PI / 2;
-      root.add(base);
+      earthBelow.position.set(0, -6.5, 2);
+      root.add(earthBelow);
 
-      const lucifer = createArticulatedFigure({
+      const lucifer = createRealisticCharacter({
         robeColor: '#9e2a2b',
         emissive: '#660708',
         emissiveIntensity: 0.55,
-        scale: 1.3,
+        scale: 1.25,
         isSpirit: true
       });
-      lucifer.group.position.set(0, 0.3, 0);
       root.add(lucifer.group);
 
       const fallen = [];
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        const r = 3.5 + (i % 4) * 2.1;
-        const fig = createArticulatedFigure({
+      for (let i = 0; i < 22; i++) {
+        const fig = createRealisticCharacter({
           robeColor: '#6a1b1b',
           emissive: '#450a0a',
           emissiveIntensity: 0.3,
-          scale: 0.8,
+          scale: 0.78,
           isSpirit: true
         });
-        fig.group.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r);
-        fig.angle = a;
-        fig.radius = r;
+        fig.angle = (i / 22) * Math.PI * 2;
+        fig.radius = 2.2 + (i % 4) * 1.4;
+        fig.offset = (i * 0.45) % 8;
         root.add(fig.group);
         fallen.push(fig);
       }
 
       animatables.push((t) => {
-        lucifer.leftArm.rotation.z = -0.6 + Math.sin(t * 2.5) * 0.25;
-        lucifer.rightArm.rotation.z = 0.6 - Math.sin(t * 2.5) * 0.25;
+        // Caída continua hacia la tierra abajo
+        const lucY = 4.5 - ((t * 1.5) % 8.5);
+        lucifer.group.position.set(0, lucY, 0.5);
+        lucifer.leftArm.shoulder.rotation.set(-2.2, 0, -0.4);
+        lucifer.rightArm.shoulder.rotation.set(-2.2, 0, 0.4);
+
         fallen.forEach((f, i) => {
-          const curA = f.angle + t * 0.18;
-          f.group.position.x = Math.cos(curA) * f.radius;
-          f.group.position.z = Math.sin(curA) * f.radius;
-          f.group.rotation.y = -curA;
-          f.leftArm.rotation.x = Math.sin(t * 3 + i) * 0.4;
-          f.rightArm.rotation.x = -Math.sin(t * 3 + i) * 0.4;
+          const y = 5.5 - ((t * 1.6 + f.offset) % 9.5);
+          const a = f.angle + t * 0.4;
+          f.group.position.set(Math.cos(a) * f.radius, y, Math.sin(a) * f.radius);
+          f.leftArm.shoulder.rotation.x = -2.0 + Math.sin(t * 4 + i) * 0.3;
+          f.rightArm.shoulder.rotation.x = -2.0 - Math.sin(t * 4 + i) * 0.3;
         });
       });
       break;
     }
 
     case 'creation': {
-      // Tierra realista en capas (océanos, continentes, nubes y atmósfera)
+      // 2 personajes: Jehová y Miguel (Adán), más planeta interactivo con los 6 días de la Creación
       const earthGroup = new THREE.Group();
-      earthGroup.position.set(0, 3.5, -1);
-
-      const ocean = new THREE.Mesh(
-        new THREE.SphereGeometry(3.2, 48, 48),
-        new THREE.MeshStandardMaterial({ color: '#1b6ca8', roughness: 0.3, metalness: 0.2 })
-      );
-      const continents = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(3.23, 2),
-        new THREE.MeshStandardMaterial({ color: '#40916c', wireframe: true, transparent: true, opacity: 0.55 })
-      );
-      const clouds = new THREE.Mesh(
-        new THREE.SphereGeometry(3.32, 32, 32),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.18, roughness: 0.9 })
-      );
-      earthGroup.add(ocean, continents, clouds);
+      earthGroup.position.set(0, 3.6, -1);
       root.add(earthGroup);
 
-      const sun = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 24), new THREE.MeshBasicMaterial({ color: '#ffd97d' }));
-      sun.position.set(9, 7, -6);
+      const coreSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(3.1, 48, 48),
+        new THREE.MeshStandardMaterial({ color: '#1b263b', roughness: 0.7 })
+      );
+      coreSphere.userData.interactiveId = 'creation-planet';
+      earthGroup.add(coreSphere);
+      interactiveObjects.push({ mesh: coreSphere, action: () => setSubStep((currentDay + 1) % 6) });
+
+      // Capas dinámicas según el día de la creación
+      const waterLayer = new THREE.Mesh(
+        new THREE.SphereGeometry(3.13, 36, 36),
+        new THREE.MeshStandardMaterial({ color: '#1d70b8', roughness: 0.25, transparent: true, opacity: 0.85 })
+      );
+      const landLayer = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(3.16, 2),
+        new THREE.MeshStandardMaterial({ color: '#40916c', wireframe: true, transparent: true, opacity: 0.75 })
+      );
+      const cloudLayer = new THREE.Mesh(
+        new THREE.SphereGeometry(3.26, 32, 32),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.22 })
+      );
+      earthGroup.add(waterLayer, landLayer, cloudLayer);
+
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 24), new THREE.MeshBasicMaterial({ color: '#ffd97d' }));
+      sun.position.set(9, 7, -5);
       const moon = new THREE.Mesh(
         new THREE.SphereGeometry(0.45, 16, 16),
         new THREE.MeshStandardMaterial({ color: '#dee2e6', roughness: 0.8 })
       );
-      moon.position.set(-7, 5, -3);
+      moon.position.set(-7, 5.5, -3);
       root.add(sun, moon);
 
-      const creator = createArticulatedFigure({
+      // Pequeñas figuras de Adán y Eva sobre la tierra en el día 6
+      const adamOnEarth = createRealisticCharacter({ scale: 0.42, robeColor: '#e9edc9' });
+      adamOnEarth.group.position.set(-0.3, 3.1, 0);
+      const eveOnEarth = createRealisticCharacter({ scale: 0.4, robeColor: '#faedcd', gender: 'female' });
+      eveOnEarth.group.position.set(0.3, 3.1, 0);
+      earthGroup.add(adamOnEarth.group, eveOnEarth.group);
+
+      // Jehová y Miguel (Adán) supervisando la Creación
+      const jehovah = createRealisticCharacter({
         robeColor: '#fffdf5',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.9,
-        scale: 1.35,
+        emissiveIntensity: 0.85,
+        scale: 1.3,
+        hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
-      creator.group.position.set(-6.2, 0.2, 4.2);
-      creator.group.lookAt(0, 3.5, -1);
-      root.add(creator.group);
+      jehovah.group.position.set(-6.0, 0.2, 4.0);
+      jehovah.group.lookAt(0, 3.6, -1);
+
+      const michael = createRealisticCharacter({
+        robeColor: '#e0ecff',
+        sashColor: '#a8dadc',
+        emissive: '#90e0ef',
+        emissiveIntensity: 0.55,
+        scale: 1.2,
+        isSpirit: true
+      });
+      michael.group.position.set(5.8, 0.2, 4.0);
+      michael.group.lookAt(0, 3.6, -1);
+      root.add(jehovah.group, michael.group);
+
+      let currentDay = 0;
+      const applyDay = (dayIdx) => {
+        currentDay = dayIdx;
+        waterLayer.visible = dayIdx >= 1;
+        cloudLayer.visible = dayIdx >= 1;
+        landLayer.visible = dayIdx >= 2;
+        sun.visible = dayIdx >= 3;
+        moon.visible = dayIdx >= 3;
+        adamOnEarth.group.visible = dayIdx >= 5;
+        eveOnEarth.group.visible = dayIdx >= 5;
+
+        coreSphere.material.color.set(dayIdx === 0 ? '#ffd97d' : '#1b263b');
+        coreSphere.material.emissive.set(dayIdx === 0 ? '#ffb703' : '#000000');
+        coreSphere.material.emissiveIntensity = dayIdx === 0 ? 0.45 : 0;
+      };
+
+      subSteps = [
+        { title: '1. Luz y Tinieblas', desc: 'Jehová y Miguel organizan la luz y la separan de las tinieblas (haz clic en el planeta o elige un día).' },
+        { title: '2. Cielos y Aguas', desc: 'Se forma la expansión atmosférica y se separan las aguas sobre la tierra.' },
+        { title: '3. Tierra Seca y Vegetación', desc: 'Aparecen los continentes, mares, hierba verde, plantas y árboles frutales.' },
+        { title: '4. Sol, Luna y Estrellas', desc: 'Se colocan las lumbreras para alumbrar la tierra y señalar las estaciones y días.' },
+        { title: '5. Peces, Aves y Animales', desc: 'La tierra y los mares se llenan de toda criatura viviente según su especie.' },
+        { title: '6. El Hombre y la Mujer', desc: 'Dios crea a Adán y a Eva a Su propia imagen para cuidar la tierra y comenzar la familia humana.' }
+      ];
+      setSubStep = applyDay;
+      applyDay(0);
 
       animatables.push((t) => {
         earthGroup.rotation.y = t * 0.22;
-        clouds.rotation.y = t * 0.32;
-        creator.rightArm.rotation.x = -1.1 + Math.sin(t * 1.4) * 0.12;
-        creator.leftArm.rotation.x = -0.6 + Math.cos(t * 1.4) * 0.1;
+        cloudLayer.rotation.y = t * 0.3;
+        jehovah.rightArm.shoulder.rotation.x = -1.05 + Math.sin(t * 1.4) * 0.12;
+        michael.leftArm.shoulder.rotation.x = -0.85 + Math.cos(t * 1.4) * 0.12;
       });
       break;
     }
 
     case 'fall': {
-      // Jardín de Edén realista con río, árboles detallados, Adán y Eva caminando juntos
+      // Jardín de Edén exuberante con cascada/río, flores, árboles, Adán y Eva realistas
       const garden = new THREE.Mesh(
-        new THREE.CircleGeometry(16, 48),
+        new THREE.CircleGeometry(17, 48),
         new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.88 })
       );
       garden.rotation.x = -Math.PI / 2;
       root.add(garden);
 
-      // Río del Edén
       const river = new THREE.Mesh(
         new THREE.PlaneGeometry(2.8, 28),
         new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.25, roughness: 0.1 })
       );
       river.rotation.x = -Math.PI / 2;
-      river.position.set(-5, 0.02, 0);
+      river.position.set(-5.2, 0.02, 0);
       root.add(river);
 
-      // Sendero hacia la mortalidad
       const path = new THREE.Mesh(
         new THREE.PlaneGeometry(2.4, 15),
         new THREE.MeshStandardMaterial({ color: '#b08968', roughness: 0.95 })
@@ -492,395 +521,554 @@ export function buildInteriorScene(stationId) {
       path.position.set(0, 0.02, 4);
       root.add(path);
 
-      const knowledgeTree = createDetailedTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.45 });
+      const knowledgeTree = createDetailedTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.5 });
       knowledgeTree.position.set(-2.6, 0, -2.5);
-      const lifeTree = createDetailedTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.55 });
+      const lifeTree = createDetailedTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.6 });
       lifeTree.position.set(3.4, 0, -3.5);
-      const bgTree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.2 });
-      bgTree.position.set(7, 0, 2);
-      root.add(knowledgeTree, lifeTree, bgTree);
+      const bg1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.2 });
+      bg1.position.set(7.5, 0, 2);
+      const bg2 = createDetailedTree({ foliageColor: '#52b788', scale: 1.1 });
+      bg2.position.set(-8.5, 0, -4);
+      root.add(knowledgeTree, lifeTree, bg1, bg2);
 
-      const adam = createArticulatedFigure({ robeColor: '#e9edc9', scale: 1.05 });
-      const eve = createArticulatedFigure({ robeColor: '#faedcd', scale: 1.0 });
+      // Flores en el jardín
+      const flowerColors = ['#ffb703', '#fb8500', '#ffafcc', '#fde4cf'];
+      for (let i = 0; i < 24; i++) {
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12, 8, 8),
+          new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length] })
+        );
+        fl.position.set((Math.sin(i * 7.3) * 9), 0.1, (Math.cos(i * 5.1) * 8));
+        root.add(fl);
+      }
+
+      const adam = createRealisticCharacter({ robeColor: '#e9edc9', hairColor: '#4a3525', scale: 1.06 });
+      const eve = createRealisticCharacter({
+        robeColor: '#faedcd',
+        hairColor: '#5c3d2e',
+        scale: 1.0,
+        gender: 'female',
+        hasLongHair: true
+      });
       root.add(adam.group, eve.group);
 
       animatables.push((t) => {
-        // Adán y Eva caminando suavemente por el sendero del Edén
         const walkZ = 1.5 + Math.sin(t * 0.45) * 3.5;
         const dir = Math.cos(t * 0.45) >= 0 ? 0 : Math.PI;
         adam.group.position.set(-0.65, Math.abs(Math.sin(t * 3.5)) * 0.04, walkZ);
-        eve.group.position.set(0.65, Math.abs(Math.sin(t * 3.5 + 0.5)) * 0.04, walkZ);
+        eve.group.position.set(0.65, Math.abs(Math.sin(t * 3.5 + 0.4)) * 0.04, walkZ);
         adam.group.rotation.y = dir;
         eve.group.rotation.y = dir;
-        adam.leftArm.rotation.x = Math.sin(t * 3.5) * 0.35;
-        adam.rightArm.rotation.x = -Math.sin(t * 3.5) * 0.35;
-        eve.leftArm.rotation.x = -Math.sin(t * 3.5) * 0.35;
-        eve.rightArm.rotation.x = Math.sin(t * 3.5) * 0.35;
+        adam.leftArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
+        adam.rightArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
+        eve.leftArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
+        eve.rightArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
       });
       break;
     }
 
     case 'veil': {
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(26, 18),
-        new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.2 })
+      // Arriba: espacio de la vida preterrenal; centro: el Velo; abajo: llegada a la Tierra
+      const preRealm = new THREE.Mesh(
+        new THREE.CircleGeometry(8, 36),
+        new THREE.MeshStandardMaterial({ color: '#1b2a4a', emissive: '#ffd97d', emissiveIntensity: 0.25 })
       );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
+      preRealm.rotation.x = -Math.PI / 2;
+      preRealm.position.set(0, 6.2, -3);
+      root.add(preRealm);
 
-      const curtain = new THREE.Mesh(
-        new THREE.PlaneGeometry(16, 9, 24, 24),
+      // Velo horizontal/inclinado luminoso
+      const veilPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 12, 20, 20),
         new THREE.MeshBasicMaterial({ color: '#a8dadc', transparent: true, opacity: 0.32, side: THREE.DoubleSide })
       );
-      curtain.position.set(0, 4.5, 0);
-      const frame = new THREE.Mesh(
-        new THREE.TorusGeometry(4.8, 0.14, 16, 64),
-        new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.85 })
-      );
-      frame.position.set(0, 4.5, 0);
-      root.add(curtain, frame);
+      veilPlane.rotation.x = Math.PI / 2;
+      veilPlane.position.set(0, 3.0, 0);
+      root.add(veilPlane);
 
-      const soulWalking = createArticulatedFigure({
-        robeColor: '#fff8dc',
+      // Tierra abajo
+      const earthFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(12, 40),
+        new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.85 })
+      );
+      earthFloor.rotation.x = -Math.PI / 2;
+      earthFloor.position.set(0, -1.5, 2);
+      root.add(earthFloor);
+
+      const soul = createRealisticCharacter({
+        robeColor: '#fffdf5',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.85,
+        emissiveIntensity: 0.65,
         scale: 1.05,
         isSpirit: true
       });
-      root.add(soulWalking.group);
+      root.add(soul.group);
 
       animatables.push((t) => {
-        curtain.material.opacity = 0.25 + Math.sin(t * 2) * 0.08;
-        // El alma camina cruzando el velo del olvido repetidamente
-        const z = 5 - ((t * 1.4) % 10);
-        soulWalking.group.position.set(0, Math.abs(Math.sin(t * 4)) * 0.05, z);
-        soulWalking.group.rotation.y = Math.PI;
-        soulWalking.leftArm.rotation.x = Math.sin(t * 4) * 0.35;
-        soulWalking.rightArm.rotation.x = -Math.sin(t * 4) * 0.35;
+        const prog = (t * 0.18) % 1;
+        const y = 6.2 - prog * 7.7;
+        const z = -3 + prog * 5;
+        soul.group.position.set(0, y, z);
+        soul.leftArm.shoulder.rotation.x = -0.3 + Math.sin(t * 3) * 0.2;
+        soul.rightArm.shoulder.rotation.x = -0.3 - Math.sin(t * 3) * 0.2;
       });
       break;
     }
 
     case 'mortal': {
-      // Paisaje terrenal con colinas, sendero, Templo detallado, pila bautismal y familias caminando
+      // Línea temporal en la Vida Terrenal: 1. Arrepentimiento, 2. Bautismo, 3. Don Espíritu Santo, 4. Familia en el Templo
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(18, 48),
-        new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.82 })
+        new THREE.CircleGeometry(20, 48),
+        new THREE.MeshStandardMaterial({ color: '#243b55', roughness: 0.85 })
       );
       ground.rotation.x = -Math.PI / 2;
       root.add(ground);
 
-      const path = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.6, 22),
-        new THREE.MeshStandardMaterial({ color: '#6c757d', roughness: 0.9 })
-      );
-      path.rotation.x = -Math.PI / 2;
-      path.position.set(0, 0.02, 2);
-      root.add(path);
+      // 1. Arrepentimiento (izquierda)
+      const repentGroup = new THREE.Group();
+      repentGroup.position.set(-9, 0, 1);
+      const repentFig = createRealisticCharacter({ robeColor: '#cbd5e1', scale: 1.0 });
+      poseKneelPray(repentFig);
+      repentGroup.add(repentFig.group, createLightShaft(0, 4, 0, 0.7, 1.8, 8, '#ffe89c', 0.14));
+      root.add(repentGroup);
 
-      // Templo detallado
-      const temple = new THREE.Group();
-      const tMat = new THREE.MeshStandardMaterial({
-        color: '#f8f9fa',
-        emissive: '#ffe8a3',
-        emissiveIntensity: 0.22,
-        roughness: 0.22
-      });
-      const goldMat = new THREE.MeshStandardMaterial({ color: '#ffd97d', emissive: '#ffb703', emissiveIntensity: 0.5 });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.8, 3.6), tMat);
-      base.position.y = 1.4;
-      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 2.4), tMat);
-      tier2.position.y = 3.5;
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.3, 3.2, 1.3), tMat);
-      tower.position.y = 5.4;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.2, 4), tMat);
-      spire.position.y = 8.1;
-      spire.rotation.y = Math.PI / 4;
-      const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.7, 8), goldMat);
-      finial.position.y = 9.5;
-      temple.add(base, tier2, tower, spire, finial);
-      temple.position.set(0, 0, -6.5);
-      root.add(temple);
-
-      // Pila bautismal
+      // 2. Bautismo por inmersión
+      const bapGroup = new THREE.Group();
+      bapGroup.position.set(-3, 0, -1);
       const font = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.5, 1.3, 0.75, 24),
+        new THREE.CylinderGeometry(1.7, 1.5, 0.8, 24),
         new THREE.MeshStandardMaterial({ color: '#e9ecef', roughness: 0.3 })
       );
-      font.position.set(-5, 0.37, 0);
+      font.position.y = 0.4;
       const water = new THREE.Mesh(
-        new THREE.CircleGeometry(1.35, 24),
-        new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.35, roughness: 0.1 })
+        new THREE.CircleGeometry(1.55, 24),
+        new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.35 })
       );
       water.rotation.x = -Math.PI / 2;
-      water.position.set(-5, 0.76, 0);
-      root.add(font, water);
+      water.position.y = 0.81;
+      const baptizer = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
+      baptizer.group.position.set(-0.45, 0.25, 0);
+      baptizer.rightArm.shoulder.rotation.x = -1.2;
+      const candidate = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.92 });
+      candidate.group.position.set(0.45, 0.2, 0);
+      bapGroup.add(font, water, baptizer.group, candidate.group);
+      root.add(bapGroup);
 
-      // Árboles en los lados
-      const t1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.0 });
-      t1.position.set(6, 0, -2);
-      const t2 = createDetailedTree({ foliageColor: '#40916c', scale: 0.9 });
-      t2.position.set(-7, 0, -4);
-      root.add(t1, t2);
+      // 3. Don del Espíritu Santo (imposición de manos)
+      const confirmGroup = new THREE.Group();
+      confirmGroup.position.set(3.2, 0, 0.5);
+      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
+      chair.position.y = 0.25;
+      const seated = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
+      poseSit(seated);
+      seated.group.position.set(0, 0.1, 0);
+      const elder1 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
+      elder1.group.position.set(-0.7, 0, -0.35);
+      elder1.group.lookAt(0, 1, 0);
+      elder1.rightArm.shoulder.rotation.x = -1.1;
+      const elder2 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
+      elder2.group.position.set(0.7, 0, -0.35);
+      elder2.group.lookAt(0, 1, 0);
+      elder2.leftArm.shoulder.rotation.x = -1.1;
+      confirmGroup.add(chair, seated.group, elder1.group, elder2.group);
+      root.add(confirmGroup);
 
-      // Personas y familias caminando por el sendero hacia el templo
-      const walkers = [];
-      for (let i = 0; i < 10; i++) {
-        const fig = createArticulatedFigure({
-          robeColor: i % 2 === 0 ? '#e0fbfc' : '#bde0fe',
-          scale: i % 3 === 2 ? 0.68 : 0.95
-        });
-        fig.laneX = (i % 3 - 1) * 1.1;
-        fig.offsetZ = (i * 2.1) % 12;
-        root.add(fig.group);
-        walkers.push(fig);
-      }
+      // 4. Familia entrando al Templo
+      const templeGroup = new THREE.Group();
+      templeGroup.position.set(9.5, 0, -2.5);
+      const tMat = new THREE.MeshStandardMaterial({ color: '#f8f9fa', emissive: '#ffe8a3', emissiveIntensity: 0.22, roughness: 0.2 });
+      const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.0), tMat);
+      tBase.position.y = 1.25;
+      const tTower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 1.1), tMat);
+      tTower.position.y = 3.8;
+      const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.8, 4), tMat);
+      tSpire.position.y = 6.1;
+      tSpire.rotation.y = Math.PI / 4;
+      templeGroup.add(tBase, tTower, tSpire);
+
+      const dad = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0 });
+      const mom = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.96, gender: 'female', hasLongHair: true });
+      const child = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.65 });
+      templeGroup.add(dad.group, mom.group, child.group);
+      root.add(templeGroup);
+
+      subSteps = [
+        { title: '1. Arrepentimiento', desc: 'La persona se arrodilla con humildad en oración para arrepentirse y volverse a Dios.' },
+        { title: '2. Bautismo por Inmersión', desc: 'Convenio sagrado del bautismo por alguien con la autoridad del sacerdocio.' },
+        { title: '3. Don del Espíritu Santo', desc: 'Confirmación y recepción del don del Espíritu Santo mediante imposición de manos.' },
+        { title: '4. Familia en el Templo', desc: 'La familia entra junta a la Casa del Señor para hacer convenios eternos.' }
+      ];
+      setSubStep = (idx) => {
+        const targets = [-9, -3, 3.2, 9.5];
+        const x = targets[idx] ?? 0;
+        repentGroup.scale.setScalar(idx === 0 ? 1.12 : 1);
+        bapGroup.scale.setScalar(idx === 1 ? 1.12 : 1);
+        confirmGroup.scale.setScalar(idx === 2 ? 1.12 : 1);
+        templeGroup.scale.setScalar(idx === 3 ? 1.08 : 1);
+        root.userData.focusTargetX = x;
+      };
 
       animatables.push((t) => {
-        walkers.forEach((f, idx) => {
-          const z = 8 - ((t * 1.1 + f.offsetZ) % 12);
-          f.group.position.set(f.laneX, Math.abs(Math.sin(t * 4 + idx)) * 0.04, z);
-          f.group.rotation.y = Math.PI;
-          f.leftArm.rotation.x = Math.sin(t * 4 + idx) * 0.32;
-          f.rightArm.rotation.x = -Math.sin(t * 4 + idx) * 0.32;
-        });
+        // Animación sutil del bautismo y familia caminando hacia el templo
+        const z = 4.2 - ((t * 0.7) % 2.4);
+        dad.group.position.set(-0.6, 0, z);
+        mom.group.position.set(0.6, 0, z);
+        child.group.position.set(0, 0, z + 0.35);
+        dad.group.rotation.y = Math.PI;
+        mom.group.rotation.y = Math.PI;
+        child.group.rotation.y = Math.PI;
       });
       break;
     }
 
     case 'atonement': {
+      // Línea temporal de la Expiación: 1. Getsemaní, 2. Juicio, 3. Azotes, 4. Crucifixión, 5. Resurrección
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(17, 48),
-        new THREE.MeshStandardMaterial({ color: '#181c30', roughness: 0.75 })
+        new THREE.CircleGeometry(22, 48),
+        new THREE.MeshStandardMaterial({ color: '#181c30', roughness: 0.78 })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
 
-      const glow = new THREE.PointLight('#ffe89c', 4.5, 38);
-      glow.position.set(0, 6, 0);
-      root.add(glow);
-      root.add(createLightShaft(0, 7, 1.5, 1.8, 4.5, 14, '#fff3b0', 0.14));
+      // 1. Getsemaní
+      const geth = new THREE.Group();
+      geth.position.set(-11, 0, 1);
+      const olive = createDetailedTree({ foliageColor: '#3a5a40', scale: 1.1 });
+      olive.position.set(-1, 0, -1.5);
+      const jesusPray = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
+      poseKneelPray(jesusPray);
+      geth.add(olive, jesusPray.group, createLightShaft(0, 4, 0, 0.8, 2.2, 8, '#ffe89c', 0.14));
+      root.add(geth);
 
-      // Olivos de Getsemaní a la izquierda
-      const o1 = createDetailedTree({ foliageColor: '#3a5a40', scale: 1.15 });
-      o1.position.set(-6.5, 0, -2);
-      const o2 = createDetailedTree({ foliageColor: '#3a5a40', scale: 0.95 });
-      o2.position.set(-8.5, 0, 2.2);
-      root.add(o1, o2);
+      // 2. Juicio injusto
+      const trial = new THREE.Group();
+      trial.position.set(-5.5, 0, -0.5);
+      const pilate = createRealisticCharacter({ robeColor: '#7f1d1d', sashColor: '#ffd97d', scale: 1.05 });
+      pilate.group.position.set(0, 0.4, -1.2);
+      const jesusTrial = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
+      jesusTrial.group.position.set(0, 0, 0.8);
+      jesusTrial.group.lookAt(0, 1, -1.2);
+      trial.add(pilate.group, jesusTrial.group);
+      root.add(trial);
 
-      // Cruz luminosa central
-      const crossMat = new THREE.MeshBasicMaterial({ color: '#fff8d6' });
-      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7.2, 0.45), crossMat);
-      vBar.position.set(0, 3.6, -2.5);
-      const hBar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.45, 0.45), crossMat);
-      hBar.position.set(0, 5.4, -2.5);
-      root.add(vBar, hBar);
+      // 3. Azotes en la columna
+      const scourging = new THREE.Group();
+      scourging.position.set(0, 0, 0.5);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.5, 12), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
+      post.position.set(0, 0.75, -0.3);
+      const jesusScourge = createRealisticCharacter({ robeColor: '#e2e8f0', scale: 1.0, hasBeard: true, hasLongHair: true });
+      jesusScourge.torsoPivot.rotation.x = 0.45;
+      jesusScourge.leftArm.shoulder.rotation.x = -1.2;
+      jesusScourge.rightArm.shoulder.rotation.x = -1.2;
+      scourging.add(post, jesusScourge.group);
+      root.add(scourging);
 
-      // Sepulcro vacío con piedra removida
+      // 4. Crucifixión
+      const crux = new THREE.Group();
+      crux.position.set(5.5, 0, -0.5);
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
+      const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.8, 0.26), woodMat);
+      vBeam.position.y = 2.4;
+      const hBeam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 0.24), woodMat);
+      hBeam.position.y = 3.6;
+      const jesusCross = createRealisticCharacter({ robeColor: '#f1f5f9', scale: 0.95, hasBeard: true, hasLongHair: true });
+      jesusCross.group.position.set(0, 1.9, 0.22);
+      jesusCross.leftArm.shoulder.rotation.z = -1.45;
+      jesusCross.rightArm.shoulder.rotation.z = 1.45;
+      crux.add(vBeam, hBeam, jesusCross.group);
+      root.add(crux);
+
+      // 5. Tumba vacía y Resurrección
+      const resGroup = new THREE.Group();
+      resGroup.position.set(11, 0, 1);
       const tomb = new THREE.Mesh(
-        new THREE.SphereGeometry(2.3, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.SphereGeometry(1.9, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: '#adb5bd', roughness: 0.9 })
       );
-      tomb.position.set(6.5, 0, -1.5);
-      const tombLight = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
-      tombLight.position.set(6.5, 0.95, 0.7);
-      const stone = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.0, 1.0, 0.35, 18),
-        new THREE.MeshStandardMaterial({ color: '#8d99ae', roughness: 0.9 })
-      );
-      stone.rotation.x = Math.PI / 2;
-      stone.position.set(8.2, 0.95, 0.9);
-      root.add(tomb, tombLight, stone);
-
-      // Salvador resucitado con brazos abiertos en invitación
-      const savior = createArticulatedFigure({
+      tomb.position.set(0, 0, -1.2);
+      const tombLight = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
+      tombLight.position.set(0, 0.8, 0.65);
+      const saviorRisen = createRealisticCharacter({
         robeColor: '#ffffff',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 1.0,
-        scale: 1.32,
+        emissiveIntensity: 0.95,
+        scale: 1.12,
+        hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
-      savior.group.position.set(0, 0, 2.2);
-      root.add(savior.group);
+      saviorRisen.group.position.set(0, 0, 1.5);
+      saviorRisen.leftArm.shoulder.rotation.set(-0.4, 0, -0.7);
+      saviorRisen.rightArm.shoulder.rotation.set(-0.4, 0, 0.7);
+      resGroup.add(tomb, tombLight, saviorRisen.group, createLightShaft(0, 4.5, 1.5, 1.1, 2.8, 9, '#fff3b0', 0.16));
+      root.add(resGroup);
 
-      animatables.push((t) => {
-        savior.leftArm.rotation.z = -0.75 + Math.sin(t * 1.4) * 0.08;
-        savior.rightArm.rotation.z = 0.75 - Math.sin(t * 1.4) * 0.08;
-        savior.leftArm.rotation.x = -0.45;
-        savior.rightArm.rotation.x = -0.45;
-      });
+      subSteps = [
+        { title: '1. Getsemaní', desc: 'Jesucristo ora en agonía en el huerto de Getsemaní, tomando sobre Sí nuestros pecados y dolores.' },
+        { title: '2. Juicio Injusto', desc: 'El Salvador es juzgado injustamente ante las autoridades humanas.' },
+        { title: '3. Azotes', desc: 'Sufre humillación y azotes con mansedumbre por amor a la humanidad.' },
+        { title: '4. Crucifixión', desc: 'Entrega Su vida voluntariamente en la cruz del Gólgota.' },
+        { title: '5. Resurrección', desc: 'Al tercer día sale glorioso de la tumba vacía, venciendo la muerte para siempre.' }
+      ];
+      setSubStep = (idx) => {
+        [geth, trial, scourging, crux, resGroup].forEach((grp, i) => {
+          grp.scale.setScalar(i === idx ? 1.15 : 0.95);
+        });
+      };
       break;
     }
 
     case 'spirit-paradise': {
+      // Paraíso Espiritual: al dar clic en un personaje (o usar sub-botones) se alterna entre:
+      // Escena 1: Frente a Dios conversando | Escena 2: Viendo su vida en la tierra (conocimiento perfecto)
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(17, 48),
+        new THREE.CircleGeometry(18, 48),
         new THREE.MeshStandardMaterial({ color: '#2b5848', emissive: '#52b788', emissiveIntensity: 0.14 })
       );
       ground.rotation.x = -Math.PI / 2;
       root.add(ground);
 
       for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.5;
+        const a = (i / 4) * Math.PI * 2 + 0.6;
         const tree = createDetailedTree({ foliageColor: '#74c69d', scale: 1.15 });
-        tree.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9);
+        tree.position.set(Math.cos(a) * 10, 0, Math.sin(a) * 10);
         root.add(tree);
       }
 
-      const spirits = [];
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        const r = 2.8 + (i % 3) * 2.6;
-        const fig = createArticulatedFigure({
-          robeColor: '#ffffff',
-          emissive: '#95d5b2',
-          emissiveIntensity: 0.45,
-          scale: 0.92,
-          isSpirit: true
-        });
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 1, 0);
-        fig.angle = a;
-        fig.radius = r;
-        root.add(fig.group);
-        spirits.push(fig);
-      }
+      // Escena A: Personaje conversando frente a Dios
+      const sceneA = new THREE.Group();
+      const godFig = createRealisticCharacter({
+        robeColor: '#ffffff',
+        sashColor: '#ffd97d',
+        emissive: '#fff3b0',
+        emissiveIntensity: 1.0,
+        scale: 1.3,
+        hasBeard: true,
+        isSpirit: true
+      });
+      godFig.group.position.set(0, 0, -2.5);
+      const soulA = createRealisticCharacter({
+        robeColor: '#ffffff',
+        emissive: '#95d5b2',
+        emissiveIntensity: 0.45,
+        scale: 1.05,
+        isSpirit: true
+      });
+      soulA.group.position.set(0, 0, 1.5);
+      soulA.group.lookAt(0, 1.2, -2.5);
+      // Hacer clickable al personaje
+      soulA.group.traverse((obj) => {
+        if (obj.isMesh) interactiveObjects.push({ mesh: obj, action: () => setSubStep(1) });
+      });
+      sceneA.add(godFig.group, soulA.group, createLightShaft(0, 5, -2.5, 1.5, 3.8, 10, '#fff3b0', 0.15));
+      root.add(sceneA);
+
+      // Escena B: Personaje viendo su vida en la tierra en una esfera luminosa de recuerdos
+      const sceneB = new THREE.Group();
+      const soulB = createRealisticCharacter({
+        robeColor: '#ffffff',
+        emissive: '#95d5b2',
+        emissiveIntensity: 0.45,
+        scale: 1.05,
+        isSpirit: true
+      });
+      soulB.group.position.set(-2.2, 0, 1.2);
+      soulB.group.lookAt(1.5, 2.2, -1);
+      soulB.group.traverse((obj) => {
+        if (obj.isMesh) interactiveObjects.push({ mesh: obj, action: () => setSubStep(0) });
+      });
+
+      const memoryOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(1.9, 32, 32),
+        new THREE.MeshStandardMaterial({
+          color: '#48cae4',
+          emissive: '#90e0ef',
+          emissiveIntensity: 0.55,
+          transparent: true,
+          opacity: 0.85
+        })
+      );
+      memoryOrb.position.set(1.5, 2.2, -1);
+      const miniEarth = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.95, 1),
+        new THREE.MeshStandardMaterial({ color: '#52b788', wireframe: true, transparent: true, opacity: 0.5 })
+      );
+      miniEarth.position.copy(memoryOrb.position);
+      sceneB.add(soulB.group, memoryOrb, miniEarth);
+      sceneB.visible = false;
+      root.add(sceneB);
+
+      subSteps = [
+        {
+          title: '1. Frente a Dios (Haz clic en el personaje)',
+          desc: 'El espíritu conversa con Dios en paz y descanso, comprendiendo Su amor y misericordia.'
+        },
+        {
+          title: '2. Visión de la Vida Terrenal',
+          desc: 'En el Paraíso espiritual tendremos un conocimiento perfecto de lo que prometimos a Dios antes de venir a la tierra y de todo lo que hicimos y no hicimos en nuestra vida terrenal.'
+        }
+      ];
+      setSubStep = (idx) => {
+        sceneA.visible = idx === 0;
+        sceneB.visible = idx === 1;
+      };
 
       animatables.push((t) => {
-        spirits.forEach((f, idx) => {
-          if (idx % 3 === 0) {
-            // Mensajeros caminando suavemente en paz
-            const a = f.angle + t * 0.12;
-            f.group.position.x = Math.cos(a) * f.radius;
-            f.group.position.z = Math.sin(a) * f.radius;
-            f.group.rotation.y = -a;
-            f.leftArm.rotation.x = Math.sin(t * 2.5 + idx) * 0.25;
-            f.rightArm.rotation.x = -Math.sin(t * 2.5 + idx) * 0.25;
-          } else {
-            // Conversando en paz
-            f.head.rotation.y = Math.sin(t * 1.5 + f.phase) * 0.2;
-            f.rightArm.rotation.x = -0.3 + Math.sin(t * 1.8 + f.phase) * 0.18;
-          }
-        });
+        godFig.rightArm.shoulder.rotation.x = -0.6 + Math.sin(t * 1.4) * 0.12;
+        soulA.head.rotation.y = Math.sin(t * 1.2) * 0.12;
+        memoryOrb.rotation.y = t * 0.3;
+        miniEarth.rotation.y = t * 0.3;
       });
       break;
     }
 
     case 'spirit-prison': {
+      // Actitud de espera y arrepentimiento + varios personajes llegando a enseñar
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(16, 40),
+        new THREE.CircleGeometry(17, 40),
         new THREE.MeshStandardMaterial({ color: '#212529', roughness: 0.95 })
       );
       ground.rotation.x = -Math.PI / 2;
       root.add(ground);
 
-      root.add(createLightShaft(0, 7.5, -1, 1.5, 5.2, 15, '#ffe89c', 0.16));
+      root.add(createLightShaft(0, 7.5, -2.5, 2.0, 6.0, 15, '#ffe89c', 0.16));
 
-      const messenger = createArticulatedFigure({
-        robeColor: '#ffffff',
-        sashColor: '#ffd97d',
-        emissive: '#ffe066',
-        emissiveIntensity: 0.95,
-        scale: 1.15,
-        isSpirit: true
-      });
-      messenger.group.position.set(0, 0, -1.5);
-      root.add(messenger.group);
-
-      const listeners = [];
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const r = 3.5 + (i % 3) * 2.2;
-        const fig = createArticulatedFigure({
-          robeColor: '#adb5bd',
-          emissive: '#495057',
-          emissiveIntensity: 0.22,
-          scale: 0.88,
+      // Varios mensajeros luminosos llegando a enseñar
+      const teachers = [];
+      [-2.8, 0, 2.8].forEach((x, idx) => {
+        const teacher = createRealisticCharacter({
+          robeColor: '#ffffff',
+          sashColor: '#ffd97d',
+          emissive: '#ffe066',
+          emissiveIntensity: 0.85,
+          scale: 1.08,
           isSpirit: true
         });
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 1.2, -1.5);
+        teacher.group.position.set(x, 0, -2.5 + (idx === 1 ? 0.6 : 0));
+        root.add(teacher.group);
+        teachers.push(teacher);
+      });
+
+      // Espíritus en actitud de espera y arrepentimiento (arrodillados y sentados)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 1.2 - Math.PI * 0.1;
+        const r = 4.0 + (i % 3) * 2.1;
+        const fig = createRealisticCharacter({
+          robeColor: '#94a3b8',
+          emissive: '#475569',
+          emissiveIntensity: 0.18,
+          scale: 0.9,
+          isSpirit: true
+        });
+        if (i % 2 === 0) poseKneelPray(fig);
+        else poseSit(fig);
+        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r + 1.5);
+        fig.group.lookAt(0, 1.2, -2.5);
         root.add(fig.group);
-        listeners.push(fig);
       }
 
       animatables.push((t) => {
-        messenger.rightArm.rotation.x = -0.75 + Math.sin(t * 2) * 0.18;
-        messenger.leftArm.rotation.x = -0.45 + Math.cos(t * 2) * 0.12;
-        listeners.forEach((f, idx) => {
-          f.head.rotation.x = -0.15 + Math.sin(t * 1.4 + idx) * 0.08;
-          if (idx % 2 === 0) {
-            f.rightArm.rotation.x = -0.45 + Math.sin(t * 1.6 + idx) * 0.15;
-          }
+        teachers.forEach((f, idx) => {
+          f.rightArm.shoulder.rotation.x = -0.75 + Math.sin(t * 2 + idx) * 0.18;
+          f.leftArm.shoulder.rotation.x = -0.5 + Math.cos(t * 2 + idx) * 0.14;
         });
       });
       break;
     }
 
     case 'resurrection': {
+      // Juicio Final: persona frente al trono de Dios, Jesucristo a su lado como Abogado, y púlpito con el Libro de la Vida
       const floor = new THREE.Mesh(
         new THREE.CircleGeometry(18, 64),
-        new THREE.MeshStandardMaterial({ color: '#e9ecef', emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 0.15, metalness: 0.25 })
+        new THREE.MeshStandardMaterial({ color: '#e9ecef', emissive: '#ffffff', emissiveIntensity: 0.2, roughness: 0.18 })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
 
-      root.add(createLightShaft(0, 8, -5.5, 2.5, 5.5, 16, '#ffffff', 0.15));
+      root.add(createLightShaft(0, 8, -5.5, 2.5, 5.5, 16, '#ffffff', 0.16));
 
-      const throne = createThrone('#ffffff', 1.05);
+      const throne = createThrone('#ffffff', 1.15);
       throne.position.set(0, 0, -5.5);
       root.add(throne);
 
-      const judge = createArticulatedFigure({
+      const godJudge = createRealisticCharacter({
         robeColor: '#ffffff',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
         emissiveIntensity: 0.95,
-        scale: 1.32,
+        scale: 1.35,
+        hasBeard: true,
         isSpirit: true
       });
-      judge.group.position.set(0, 1.3, -5.5);
-      root.add(judge.group);
+      godJudge.group.position.set(0, 1.4, -5.5);
+      root.add(godJudge.group);
 
-      const crowd = [];
-      for (let i = 0; i < 28; i++) {
-        const row = Math.floor(i / 7);
-        const col = (i % 7) - 3;
-        const fig = createArticulatedFigure({
-          robeColor: '#ffffff',
-          emissive: '#e9ecef',
-          emissiveIntensity: 0.45,
-          scale: 0.92
-        });
-        fig.group.position.set(col * 2.0, 0, 1.2 + row * 1.9);
-        fig.group.lookAt(0, 1.5, -5.5);
-        root.add(fig.group);
-        crowd.push(fig);
-      }
+      // Persona siendo juzgada frente al trono
+      const judged = createRealisticCharacter({ robeColor: '#f1f5f9', scale: 1.02 });
+      judged.group.position.set(-0.7, 0, 1.2);
+      judged.group.lookAt(0, 1.6, -5.5);
+      root.add(judged.group);
+
+      // Jesucristo al lado de la persona como Abogado
+      const advocate = createRealisticCharacter({
+        robeColor: '#ffffff',
+        sashColor: '#ffd97d',
+        emissive: '#ffe066',
+        emissiveIntensity: 0.75,
+        scale: 1.12,
+        hasBeard: true,
+        hasLongHair: true,
+        isSpirit: true
+      });
+      advocate.group.position.set(0.85, 0, 1.0);
+      advocate.group.lookAt(0, 1.6, -5.5);
+      advocate.leftArm.shoulder.rotation.set(-0.4, 0, 0.4); // brazo hacia la persona
+      advocate.rightArm.shoulder.rotation.x = -0.8; // brazo hacia el Padre
+      root.add(advocate.group);
+
+      // Púlpito con el Libro de la Vida abierto
+      const pulpit = new THREE.Group();
+      pulpit.position.set(3.8, 0, -2.0);
+      const stand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.5, 1.25, 16),
+        new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.5, roughness: 0.25 })
+      );
+      stand.position.y = 0.62;
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.1, 0.8),
+        new THREE.MeshStandardMaterial({ color: '#fffdf7' })
+      );
+      top.position.y = 1.28;
+      top.rotation.x = 0.25;
+      const pageL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.65), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      pageL.position.set(-0.24, 1.35, 0);
+      pageL.rotation.set(0.25, 0, 0.12);
+      const pageR = pageL.clone();
+      pageR.position.x = 0.24;
+      pageR.rotation.z = -0.12;
+      pulpit.add(stand, top, pageL, pageR);
+      root.add(pulpit);
 
       animatables.push((t) => {
-        judge.rightArm.rotation.x = -0.6 + Math.sin(t * 1.3) * 0.12;
-        crowd.forEach((f, idx) => {
-          f.leftArm.rotation.x = -0.25 - Math.sin(t * 1.8 + idx * 0.4) * 0.25;
-          f.rightArm.rotation.x = -0.25 - Math.sin(t * 1.8 + idx * 0.4) * 0.25;
-        });
+        advocate.rightArm.shoulder.rotation.x = -0.8 + Math.sin(t * 1.4) * 0.12;
+        godJudge.rightArm.shoulder.rotation.x = -0.55 + Math.cos(t * 1.2) * 0.1;
       });
       break;
     }
 
     case 'celestial': {
-      // Reino Celestial: Trono de Dios, mar de vidrio, columnas de mármol y oro, mucha luz y familias eternas
+      // Reino Celestial: casas celestiales, mar de vidrio, arriba en el centro Trono de Dios con Jesucristo y ángeles
       const celestialGlow = new THREE.PointLight('#fff3b0', 5.5, 55);
-      celestialGlow.position.set(0, 11, -5);
+      celestialGlow.position.set(0, 12, -6);
       root.add(celestialGlow);
 
       const seaOfGlass = new THREE.Mesh(
-        new THREE.CircleGeometry(22, 64),
+        new THREE.CircleGeometry(24, 64),
         new THREE.MeshStandardMaterial({
           color: '#fffaf0',
           emissive: '#ffd97d',
-          emissiveIntensity: 0.35,
+          emissiveIntensity: 0.32,
           roughness: 0.08,
           metalness: 0.45
         })
@@ -888,94 +1076,97 @@ export function buildInteriorScene(stationId) {
       seaOfGlass.rotation.x = -Math.PI / 2;
       root.add(seaOfGlass);
 
-      // Haces de luz celestial descendiendo
-      root.add(createLightShaft(0, 9, -7.5, 3.2, 7.5, 18, '#fff3b0', 0.18));
-      root.add(createLightShaft(-6, 8, -2, 1.4, 3.5, 16, '#ffe89c', 0.09));
-      root.add(createLightShaft(6, 8, -2, 1.4, 3.5, 16, '#ffe89c', 0.09));
+      root.add(createLightShaft(0, 10, -8, 3.5, 8.0, 20, '#fff3b0', 0.18));
 
+      // Trono de Dios arriba en el centro
       const throne = createThrone('#ffe066', 1.35);
-      throne.position.set(0, 0.2, -7.5);
+      throne.position.set(0, 1.2, -8);
       root.add(throne);
 
-      const godFigure = createArticulatedFigure({
+      const god = createRealisticCharacter({
         robeColor: '#ffffff',
         sashColor: '#ffd97d',
         emissive: '#fff3b0',
-        emissiveIntensity: 1.2,
-        scale: 1.5,
+        emissiveIntensity: 1.1,
+        scale: 1.45,
+        hasBeard: true,
         isSpirit: true
       });
-      godFigure.group.position.set(0, 1.9, -7.5);
-      root.add(godFigure.group);
+      god.group.position.set(0, 2.9, -8);
 
-      const rainbow = new THREE.Mesh(
-        new THREE.TorusGeometry(6.8, 0.14, 16, 64, Math.PI),
-        new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.85 })
-      );
-      rainbow.position.set(0, 1.6, -7.5);
-      root.add(rainbow);
+      const jesus = createRealisticCharacter({
+        robeColor: '#ffffff',
+        sashColor: '#ffd97d',
+        emissive: '#ffe89c',
+        emissiveIntensity: 0.95,
+        scale: 1.3,
+        hasBeard: true,
+        hasLongHair: true,
+        isSpirit: true
+      });
+      jesus.group.position.set(2.3, 1.8, -7.2);
+      root.add(god.group, jesus.group);
 
-      // Columnas corintias blancas y doradas
-      [-9, -4.8, 4.8, 9].forEach((x) => {
-        const pillar = createPillar(11.5, 0.45);
-        pillar.position.set(x, 0, -6.5);
-        root.add(pillar);
+      // Ángeles con alas alrededor del trono
+      const angels = [];
+      [-4.2, -2.5, 4.2].forEach((x, idx) => {
+        const angel = createRealisticCharacter({
+          robeColor: '#ffffff',
+          emissive: '#fff3b0',
+          emissiveIntensity: 0.85,
+          scale: 1.05,
+          hasWings: true,
+          isSpirit: true
+        });
+        angel.group.position.set(x, 2.4 + (idx % 2) * 0.6, -7.5);
+        root.add(angel.group);
+        angels.push(angel);
       });
 
-      // Multitudes de personas y familias eternas caminando y regocijándose
+      // Casas celestiales hermosas en los costados
+      [
+        [-11, -3, 1.1],
+        [-12, 4, 1.05],
+        [11, -3, 1.1],
+        [12, 4, 1.05]
+      ].forEach(([x, z, s]) => {
+        const house = createHouse({ ornate: true, scale: s });
+        house.position.set(x, 0, z);
+        house.lookAt(0, 0, 0);
+        root.add(house);
+      });
+
+      // Familias y personas glorificadas caminando y regocijándose
       const crowd = [];
-      for (let i = 0; i < 48; i++) {
-        const ring = 4.5 + (i % 4) * 3.0;
-        const angle = (i / 48) * Math.PI * 1.45 - Math.PI * 0.22;
-        const isChild = i % 5 === 4;
-        const fig = createArticulatedFigure({
+      for (let i = 0; i < 36; i++) {
+        const ring = 4.5 + (i % 3) * 2.8;
+        const angle = (i / 36) * Math.PI * 1.3 - Math.PI * 0.15;
+        const fig = createRealisticCharacter({
           robeColor: '#ffffff',
           sashColor: i % 3 === 0 ? '#ffd97d' : null,
           emissive: '#ffe89c',
-          emissiveIntensity: 0.65,
-          scale: isChild ? 0.64 : 0.95
+          emissiveIntensity: 0.5,
+          scale: i % 5 === 4 ? 0.66 : 0.95,
+          gender: i % 2 === 0 ? 'male' : 'female'
         });
         fig.group.position.set(Math.cos(angle) * ring, 0, Math.sin(angle) * ring + 2);
-        fig.group.lookAt(0, 2.2, -7.5);
+        fig.group.lookAt(0, 2.5, -8);
         fig.baseX = fig.group.position.x;
-        fig.baseZ = fig.group.position.z;
         root.add(fig.group);
         crowd.push(fig);
       }
 
-      // Partículas doradas flotando
-      const pCount = 260;
-      const pPos = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = (Math.random() - 0.5) * 30;
-        pPos[i * 3 + 1] = Math.random() * 13;
-        pPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-      const pMesh = new THREE.Points(
-        pGeo,
-        new THREE.PointsMaterial({ color: '#fff3b0', size: 0.24, transparent: true, opacity: 0.85 })
-      );
-      root.add(pMesh);
-
       animatables.push((t) => {
-        pMesh.rotation.y = t * 0.04;
-        godFigure.rightArm.rotation.x = -0.65 + Math.sin(t * 1.1) * 0.1;
-        godFigure.leftArm.rotation.x = -0.5 + Math.cos(t * 1.1) * 0.08;
-
+        god.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 1.1) * 0.1;
+        angels.forEach((a, idx) => {
+          a.group.position.y = 2.4 + (idx % 2) * 0.6 + Math.sin(t * 2 + idx) * 0.25;
+        });
         crowd.forEach((f, idx) => {
-          if (idx % 4 === 0) {
-            // Familias caminando suavemente en gozo
-            f.group.position.x = f.baseX + Math.sin(t * 0.6 + f.phase) * 0.8;
-            f.leftArm.rotation.x = Math.sin(t * 2.5 + idx) * 0.25;
-            f.rightArm.rotation.x = -Math.sin(t * 2.5 + idx) * 0.25;
+          if (idx % 3 === 0) {
+            f.group.position.x = f.baseX + Math.sin(t * 0.55 + f.phase) * 0.7;
           } else {
-            // Alabanza y gozo
-            const raise = -0.5 - Math.sin(t * 1.7 + f.phase) * 0.4;
-            f.leftArm.rotation.x = raise;
-            f.rightArm.rotation.x = raise;
-            f.head.rotation.y = Math.sin(t * 1.2 + f.phase) * 0.15;
+            f.leftArm.shoulder.rotation.x = -0.45 - Math.sin(t * 1.6 + f.phase) * 0.35;
+            f.rightArm.shoulder.rotation.x = -0.45 - Math.sin(t * 1.6 + f.phase) * 0.35;
           }
         });
       });
@@ -983,104 +1174,141 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'terrestrial': {
+      // Reino Terrestre: casas más sencillas que las celestiales, luz plateada y visita de Jesucristo
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(17, 48),
-        new THREE.MeshStandardMaterial({ color: '#2b3a67', emissive: '#a5b4fc', emissiveIntensity: 0.22, roughness: 0.2 })
+        new THREE.CircleGeometry(19, 48),
+        new THREE.MeshStandardMaterial({ color: '#2b3a67', emissive: '#a5b4fc', emissiveIntensity: 0.18, roughness: 0.35 })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
 
-      [-6, 6].forEach((x) => {
-        const col = createPillar(9, 0.35, '#e0e7ff', '#a5b4fc');
-        col.position.set(x, 0, -5);
-        root.add(col);
+      // Casas sencillas (sin columnas doradas ni brillo intenso)
+      [
+        [-9, -3],
+        [-9.5, 3.5],
+        [9, -3],
+        [9.5, 3.5]
+      ].forEach(([x, z]) => {
+        const house = createHouse({
+          ornate: false,
+          wallColor: '#cbd5e1',
+          roofColor: '#64748b',
+          emissive: '#000000',
+          scale: 0.92
+        });
+        house.position.set(x, 0, z);
+        house.lookAt(0, 0, 0);
+        root.add(house);
       });
 
-      const christ = createArticulatedFigure({
+      const christ = createRealisticCharacter({
         robeColor: '#ffffff',
         sashColor: '#a5b4fc',
         emissive: '#e0e7ff',
-        emissiveIntensity: 1.0,
-        scale: 1.3,
+        emissiveIntensity: 0.95,
+        scale: 1.25,
+        hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
-      christ.group.position.set(0, 1.5, -3);
+      christ.group.position.set(0, 1.3, -3.5);
       root.add(christ.group);
 
       const people = [];
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        const r = 4 + (i % 3) * 2.5;
-        const fig = createArticulatedFigure({
-          robeColor: '#e0e7ff',
-          emissive: '#a5b4fc',
-          emissiveIntensity: 0.4,
-          scale: 0.92
-        });
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        const r = 3.5 + (i % 3) * 2.0;
+        const fig = createRealisticCharacter({ robeColor: '#e0e7ff', scale: 0.92, gender: i % 2 === 0 ? 'male' : 'female' });
         fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 1.5, -3);
+        fig.group.lookAt(0, 1.4, -3.5);
         root.add(fig.group);
         people.push(fig);
       }
 
       animatables.push((t) => {
-        christ.group.position.y = 1.5 + Math.sin(t * 1.4) * 0.15;
-        christ.rightArm.rotation.x = -0.6 + Math.sin(t * 1.4) * 0.1;
-        people.forEach((f, idx) => {
-          f.head.rotation.x = -0.1 + Math.sin(t * 1.2 + idx) * 0.06;
-        });
+        christ.group.position.y = 1.3 + Math.sin(t * 1.4) * 0.14;
+        christ.rightArm.shoulder.rotation.x = -0.6 + Math.sin(t * 1.3) * 0.1;
       });
       break;
     }
 
     case 'telestial': {
+      // Reino Telestial: valle estrellado, rocas, fogatas/faroles, personas sentadas y otras orando
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(16, 40),
-        new THREE.MeshStandardMaterial({ color: '#241b35', emissive: '#7b2cbf', emissiveIntensity: 0.15 })
+        new THREE.CircleGeometry(18, 40),
+        new THREE.MeshStandardMaterial({ color: '#241b35', emissive: '#7b2cbf', emissiveIntensity: 0.12 })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
 
-      const people = [];
-      for (let i = 0; i < 20; i++) {
-        const a = (i / 20) * Math.PI * 2;
-        const r = 3.5 + (i % 3) * 2.8;
-        const fig = createArticulatedFigure({
-          robeColor: '#e0aaff',
-          emissive: '#9d75cb',
-          emissiveIntensity: 0.35,
-          scale: 0.88
-        });
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.angle = a;
-        fig.radius = r;
-        root.add(fig.group);
-        people.push(fig);
+      // Rocas y faroles cálidos
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rock = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.9 + (i % 2) * 0.5, 0),
+          new THREE.MeshStandardMaterial({ color: '#4a3f5c', roughness: 0.9 })
+        );
+        rock.position.set(Math.cos(a) * 8, 0.35, Math.sin(a) * 8);
+        root.add(rock);
       }
 
-      animatables.push((t) => {
-        people.forEach((f, idx) => {
-          const a = f.angle + t * 0.08;
-          f.group.position.x = Math.cos(a) * f.radius;
-          f.group.position.z = Math.sin(a) * f.radius;
-          f.group.rotation.y = -a;
-          f.leftArm.rotation.x = Math.sin(t * 2 + idx) * 0.25;
-          f.rightArm.rotation.x = -Math.sin(t * 2 + idx) * 0.25;
-        });
-      });
+      const lantern = new THREE.PointLight('#ffb703', 2.2, 16);
+      lantern.position.set(0, 1.2, 0);
+      root.add(lantern);
+
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const r = 3.2 + (i % 3) * 2.1;
+        const fig = createRealisticCharacter({ robeColor: '#d8b4fe', scale: 0.9 });
+        if (i % 2 === 0) {
+          poseSit(fig);
+        } else {
+          poseKneelPray(fig);
+        }
+        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        fig.group.lookAt(0, 1, 0);
+        root.add(fig.group);
+      }
       break;
     }
 
     case 'outer-darkness': {
+      // Tinieblas de afuera: personajes representativos en actitud de llanto y lamentos
+      const dimLight = new THREE.PointLight('#495057', 1.8, 22);
+      dimLight.position.set(0, 6, 3);
+      root.add(dimLight);
+
       const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(12, 32),
+        new THREE.CircleGeometry(14, 32),
         new THREE.MeshStandardMaterial({ color: '#090a0f', roughness: 1 })
       );
       floor.rotation.x = -Math.PI / 2;
       root.add(floor);
+
+      const weepers = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const r = 2.8 + (i % 2) * 2.4;
+        const fig = createRealisticCharacter({
+          robeColor: '#343a40',
+          skinColor: '#6c757d',
+          emissive: '#000000',
+          scale: 0.95
+        });
+        poseWeep(fig);
+        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        root.add(fig.group);
+        weepers.push(fig);
+      }
+
+      animatables.push((t) => {
+        weepers.forEach((f, idx) => {
+          f.torsoPivot.rotation.x = 0.48 + Math.sin(t * 3 + idx) * 0.06;
+        });
+      });
       break;
     }
   }
 
-  return { root, animatables };
+  return { root, animatables, interactiveObjects, subSteps, setSubStep };
 }

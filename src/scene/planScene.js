@@ -4,10 +4,11 @@ import { STATIONS, CAMERA_PRESETS } from '../data/planData.js';
 import { buildInteriorScene } from './interiors.js';
 
 export class PlanScene {
-  constructor(container, { onSelectStation, onHoverStation }) {
+  constructor(container, { onSelectStation, onHoverStation, onInteriorSubSteps }) {
     this.container = container;
     this.onSelectStation = onSelectStation;
     this.onHoverStation = onHoverStation;
+    this.onInteriorSubSteps = onInteriorSubSteps;
 
     this.stationMeshes = new Map();
     this.clickableMeshes = [];
@@ -16,6 +17,8 @@ export class PlanScene {
     this.isInsideStation = false;
     this.currentInteriorId = null;
     this.interiorAnimatables = [];
+    this.interiorInteractive = [];
+    this.interiorSetSubStep = null;
 
     this.macroGroup = new THREE.Group();
     this.interiorGroup = new THREE.Group();
@@ -472,9 +475,12 @@ export class PlanScene {
     }
     this.interiorAnimatables = [];
 
-    const { root, animatables } = buildInteriorScene(stationId);
+    const { root, animatables, interactiveObjects, subSteps, setSubStep } = buildInteriorScene(stationId);
     this.interiorGroup.add(root);
     this.interiorAnimatables = animatables;
+    this.interiorInteractive = interactiveObjects || [];
+    this.interiorSetSubStep = setSubStep || null;
+    this.onInteriorSubSteps?.(subSteps || null);
 
     this.isInsideStation = true;
     this.currentInteriorId = stationId;
@@ -506,6 +512,9 @@ export class PlanScene {
       this.interiorGroup.remove(this.interiorGroup.children[0]);
     }
     this.interiorAnimatables = [];
+    this.interiorInteractive = [];
+    this.interiorSetSubStep = null;
+    this.onInteriorSubSteps?.(null);
     this.isInsideStation = false;
     this.currentInteriorId = null;
     this.macroGroup.visible = true;
@@ -569,6 +578,12 @@ export class PlanScene {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
+      if (this.isInsideStation) {
+        const meshes = this.interiorInteractive.map((i) => i.mesh);
+        const hits = meshes.length > 0 ? this.raycaster.intersectObjects(meshes, false) : [];
+        dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+        return;
+      }
       const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
       dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
       this.onHoverStation?.(hits.length > 0 ? hits[0].object.userData.station : null);
@@ -583,6 +598,15 @@ export class PlanScene {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
+      if (this.isInsideStation) {
+        const meshes = this.interiorInteractive.map((i) => i.mesh);
+        const hits = meshes.length > 0 ? this.raycaster.intersectObjects(meshes, false) : [];
+        if (hits.length > 0) {
+          const item = this.interiorInteractive.find((i) => i.mesh === hits[0].object);
+          item?.action?.();
+        }
+        return;
+      }
       const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
       if (hits.length > 0 && !this.isInsideStation) {
         const st = hits[0].object.userData.station;

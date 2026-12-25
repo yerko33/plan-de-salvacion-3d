@@ -36,7 +36,36 @@ let tourPlaying = false;
 let tourTimer = null;
 
 const btnExitInterior = document.getElementById('btn-exit-interior');
+const substepsBar = document.getElementById('substeps-bar');
+const substepsButtons = document.getElementById('substeps-buttons');
+const substepsDesc = document.getElementById('substeps-desc');
 let currentStationId = STATIONS[0].id;
+
+function renderSubSteps(subSteps) {
+  if (!subSteps || subSteps.length === 0) {
+    substepsBar.classList.add('hidden-btn');
+    substepsButtons.innerHTML = '';
+    substepsDesc.textContent = '';
+    return;
+  }
+
+  substepsBar.classList.remove('hidden-btn');
+  substepsButtons.innerHTML = '';
+  subSteps.forEach((step, idx) => {
+    const btn = document.createElement('button');
+    btn.className = `timeline-item ${idx === 0 ? 'active' : ''}`;
+    btn.textContent = step.title;
+    btn.addEventListener('click', () => {
+      scene3D.interiorSetSubStep?.(idx);
+      substepsDesc.textContent = step.desc;
+      substepsButtons.querySelectorAll('.timeline-item').forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+      });
+    });
+    substepsButtons.appendChild(btn);
+  });
+  substepsDesc.textContent = subSteps[0].desc;
+}
 
 function updateInteriorUI(isInside) {
   btnExitInterior.classList.toggle('hidden-btn', !isInside);
@@ -90,7 +119,10 @@ const scene3D = new PlanScene(container, {
     updateInteriorUI(scene3D.isInsideStation);
     ambientAudio.playStageChime();
   },
-  onHoverStation: () => {}
+  onHoverStation: () => {},
+  onInteriorSubSteps: (subSteps) => {
+    renderSubSteps(subSteps);
+  }
 });
 
 btnExitInterior.addEventListener('click', () => {

@@ -1,0 +1,293 @@
+import * as THREE from 'three';
+
+/**
+ * Crea un personaje 3D articulado con rostro detallado (ojos, cejas, nariz, boca, cabello/barba),
+ * torso, cadera, brazos con codos y piernas con rodillas para poses realistas.
+ */
+export function createRealisticCharacter({
+  robeColor = '#f1f5f9',
+  skinColor = '#eab696',
+  hairColor = '#3b281c',
+  sashColor = null,
+  emissive = '#ffe8a3',
+  emissiveIntensity = 0.15,
+  scale = 1,
+  opacity = 1,
+  isSpirit = false,
+  hasBeard = false,
+  hasLongHair = false,
+  hasWings = false,
+  gender = 'male'
+} = {}) {
+  const group = new THREE.Group();
+  const transparent = opacity < 1;
+
+  const robeMat = new THREE.MeshStandardMaterial({
+    color: robeColor,
+    emissive,
+    emissiveIntensity,
+    roughness: 0.5,
+    metalness: 0.06,
+    transparent,
+    opacity
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: isSpirit ? robeColor : skinColor,
+    emissive: isSpirit ? emissive : '#2a1205',
+    emissiveIntensity: isSpirit ? emissiveIntensity * 0.75 : 0.04,
+    roughness: 0.48,
+    metalness: 0.02,
+    transparent,
+    opacity
+  });
+
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: isSpirit ? robeColor : hairColor,
+    emissive: isSpirit ? emissive : '#000000',
+    emissiveIntensity: isSpirit ? emissiveIntensity * 0.5 : 0,
+    roughness: 0.85,
+    transparent,
+    opacity
+  });
+
+  // Raíz pélvica / cadera (permite agacharse, arrodillarse o sentarse)
+  const hipPivot = new THREE.Group();
+  hipPivot.position.y = 0.82;
+  group.add(hipPivot);
+
+  // Piernas articuladas (muslo + pantorrilla)
+  const makeLeg = (side) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.11, 0, 0);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.068, 0.42, 12), robeMat);
+    thigh.position.y = -0.21;
+    legPivot.add(thigh);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.y = -0.42;
+    legPivot.add(kneePivot);
+
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.4, 12), robeMat);
+    shin.position.y = -0.2;
+    kneePivot.add(shin);
+
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.17), robeMat);
+    foot.position.set(0, -0.39, 0.04);
+    kneePivot.add(foot);
+
+    hipPivot.add(legPivot);
+    return { legPivot, kneePivot };
+  };
+
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
+
+  // Faldón de túnica (ocultable cuando se arrodilla o sienta si es necesario, o flexible)
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.72, 18), robeMat);
+  skirt.position.y = -0.36;
+  hipPivot.add(skirt);
+
+  // Torso superior pivotado desde la cintura
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.y = 0.02;
+  hipPivot.add(torsoPivot);
+
+  const chest = new THREE.Mesh(
+    new THREE.CylinderGeometry(gender === 'female' ? 0.19 : 0.22, 0.17, 0.52, 18),
+    robeMat
+  );
+  chest.position.y = 0.26;
+  torsoPivot.add(chest);
+
+  // Banda / manto
+  if (sashColor) {
+    const sash = new THREE.Mesh(
+      new THREE.TorusGeometry(0.195, 0.036, 8, 24),
+      new THREE.MeshStandardMaterial({ color: sashColor, emissive: sashColor, emissiveIntensity: 0.35 })
+    );
+    sash.position.y = 0.32;
+    sash.rotation.x = Math.PI / 2.5;
+    torsoPivot.add(sash);
+  }
+
+  // Alas opcionales (para ángeles en el Reino Celestial)
+  if (hasWings) {
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: '#fff3b0',
+      emissiveIntensity: 0.55,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    [-1, 1].forEach((side) => {
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 4), wingMat);
+      wing.position.set(side * 0.28, 0.45, -0.18);
+      wing.rotation.z = side * -0.65;
+      wing.rotation.x = 0.25;
+      torsoPivot.add(wing);
+    });
+  }
+
+  // Brazos articulados (hombro -> codo -> antebrazo -> mano)
+  const makeArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.25, 0.47, 0);
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.27, 12), robeMat);
+    upperArm.position.y = -0.135;
+    shoulder.add(upperArm);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.27;
+    shoulder.add(elbow);
+
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.25, 12), skinMat);
+    forearm.position.y = -0.125;
+    elbow.add(forearm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), skinMat);
+    hand.position.y = -0.26;
+    elbow.add(hand);
+
+    torsoPivot.add(shoulder);
+    return { shoulder, elbow };
+  };
+
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+
+  // Cuello y Cabeza con rostro detallado
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 12), skinMat);
+  neck.position.y = 0.56;
+  torsoPivot.add(neck);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 0.72;
+  torsoPivot.add(headGroup);
+
+  // Cráneo ligeramente ovalado
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 20), skinMat);
+  cranium.scale.set(0.92, 1.06, 0.98);
+  headGroup.add(cranium);
+
+  // Orejas
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), skinMat);
+    ear.scale.set(0.5, 1.1, 0.7);
+    ear.position.set(side * 0.142, -0.01, 0);
+    headGroup.add(ear);
+  });
+
+  // Nariz esculpida
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.065, 6), skinMat);
+  nose.rotation.x = Math.PI / 2.2;
+  nose.position.set(0, -0.015, 0.155);
+  headGroup.add(nose);
+
+  // Ojos (esclerótica + iris) y Cejas
+  const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+  const irisMat = new THREE.MeshBasicMaterial({ color: isSpirit ? '#ffe8a3' : '#2b2d42' });
+  const browMat = hairMat;
+
+  [-1, 1].forEach((side) => {
+    const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeWhiteMat);
+    eyeW.scale.set(1.1, 0.75, 0.6);
+    eyeW.position.set(side * 0.052, 0.025, 0.132);
+    headGroup.add(eyeW);
+
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), irisMat);
+    iris.position.set(side * 0.052, 0.025, 0.143);
+    headGroup.add(iris);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.011, 0.015), browMat);
+    brow.position.set(side * 0.052, 0.056, 0.138);
+    brow.rotation.z = side * -0.08;
+    headGroup.add(brow);
+  });
+
+  // Boca
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.048, 0.012, 0.015),
+    new THREE.MeshStandardMaterial({ color: isSpirit ? '#ffd97d' : '#a96b5e', roughness: 0.6 })
+  );
+  mouth.position.set(0, -0.068, 0.138);
+  headGroup.add(mouth);
+
+  // Cabello
+  const hairTop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.163, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  hairTop.scale.set(0.95, 1.06, 1.0);
+  hairTop.rotation.x = -0.22;
+  headGroup.add(hairTop);
+
+  if (hasLongHair || gender === 'female') {
+    const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.28, 14), hairMat);
+    hairBack.position.set(0, -0.1, -0.06);
+    headGroup.add(hairBack);
+  }
+
+  // Barba opcional
+  if (hasBeard) {
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.18, 12), hairMat);
+    beard.rotation.x = Math.PI;
+    beard.position.set(0, -0.11, 0.075);
+    headGroup.add(beard);
+  }
+
+  group.scale.setScalar(scale);
+
+  return {
+    group,
+    hipPivot,
+    torsoPivot,
+    skirt,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    head: headGroup,
+    phase: Math.random() * Math.PI * 2
+  };
+}
+
+/** Pose arrodillado orando */
+export function poseKneelPray(fig) {
+  fig.skirt.visible = false;
+  fig.hipPivot.position.y = 0.44;
+  fig.leftLeg.legPivot.rotation.x = -1.35;
+  fig.leftLeg.kneePivot.rotation.x = 2.4;
+  fig.rightLeg.legPivot.rotation.x = -1.35;
+  fig.rightLeg.kneePivot.rotation.x = 2.4;
+  fig.torsoPivot.rotation.x = 0.25;
+  fig.leftArm.shoulder.rotation.set(-1.1, 0, 0.25);
+  fig.leftArm.elbow.rotation.x = -1.2;
+  fig.rightArm.shoulder.rotation.set(-1.1, 0, -0.25);
+  fig.rightArm.elbow.rotation.x = -1.2;
+  fig.head.rotation.x = 0.35;
+}
+
+/** Pose sentado */
+export function poseSit(fig) {
+  fig.skirt.visible = false;
+  fig.hipPivot.position.y = 0.45;
+  fig.leftLeg.legPivot.rotation.x = -1.45;
+  fig.leftLeg.kneePivot.rotation.x = 1.45;
+  fig.rightLeg.legPivot.rotation.x = -1.45;
+  fig.rightLeg.kneePivot.rotation.x = 1.45;
+}
+
+/** Pose de llanto/lamento (arrodillado cubriéndose el rostro) */
+export function poseWeep(fig) {
+  poseKneelPray(fig);
+  fig.torsoPivot.rotation.x = 0.48;
+  fig.leftArm.shoulder.rotation.set(-1.6, 0, 0.3);
+  fig.leftArm.elbow.rotation.x = -1.6;
+  fig.rightArm.shoulder.rotation.set(-1.6, 0, -0.3);
+  fig.rightArm.elbow.rotation.x = -1.6;
+  fig.head.rotation.x = 0.55;
+}

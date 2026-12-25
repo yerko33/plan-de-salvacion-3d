@@ -388,6 +388,35 @@ body,
   line-height: 1.4;
 }
 
+.substeps-bar {
+  position: absolute;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  border-radius: 12px;
+  padding: 10px 14px;
+  max-width: min(760px, calc(100% - 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.substeps-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.substeps-desc {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  text-align: center;
+  line-height: 1.4;
+}
+
 /* Barra inferior */
 .bottom-bar {
   position: absolute;
