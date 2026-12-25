@@ -126,6 +126,7 @@ def build_character(
     has_beard=False,
     has_wings=False,
     dark_wings=False,
+    has_halo=False,
     female=False,
 ):
     clear_scene()
@@ -218,8 +219,29 @@ def build_character(
     neck = create_lathe_mesh("neck", neck_profile, segments=16, mat=mat_skin)
     neck.parent = torso
 
+    # Golden collar trim for Father / Jesus / Angels
+    if has_sash or has_halo:
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.088, minor_radius=0.012, major_segments=24, minor_segments=8, location=(0, 0, 0.525)
+        )
+        collar = bpy.context.active_object
+        collar.name = "collarTrim"
+        collar.data.materials.append(mat_sash)
+        collar.parent = torso
+
     # Head group
     head = add_empty("headGroup", (0, 0, 0.72), torso)
+
+    if has_halo:
+        mat_halo = make_mat("HaloMat", (0.98, 0.84, 0.35), roughness=0.2, metallic=0.85, emission=(1.0, 0.88, 0.40), emission_strength=1.4)
+        bpy.ops.mesh.primitive_torus_add(
+            major_radius=0.22, minor_radius=0.014, major_segments=36, minor_segments=10,
+            location=(0, 0.08, 0.04), rotation=(math.radians(90), 0, 0)
+        )
+        halo = bpy.context.active_object
+        halo.name = "halo"
+        halo.data.materials.append(mat_halo)
+        halo.parent = head
 
     bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=20, radius=0.142, location=(0, 0, 0.01))
     cranium = bpy.context.active_object
@@ -348,8 +370,8 @@ def build_character(
         add_subsurf(sh_cap, 1)
         sh_cap.parent = shoulder
 
-        sleeve_prof = [(0.062, -0.275), (0.060, -0.14), (0.066, 0.01)]
-        sleeve = create_lathe_mesh(f"{prefix}_upper", sleeve_prof, segments=16, mat=mat_robe, folds=4, fold_amp=0.003)
+        sleeve_prof = [(0.072, -0.275), (0.062, -0.14), (0.066, 0.01)]
+        sleeve = create_lathe_mesh(f"{prefix}_upper", sleeve_prof, segments=16, mat=mat_robe, folds=5, fold_amp=0.004)
         sleeve.parent = shoulder
 
         elbow = add_empty(f"{prefix}_elbow", (0, 0, -0.265), shoulder)
@@ -410,6 +432,7 @@ def export_all_characters(out_dir):
         ("char_male.glb", dict(archetype="male", robe_color=(0.88, 0.87, 0.82), sash_color=(0.55, 0.42, 0.25), has_sash=False)),
         ("char_female.glb", dict(archetype="female", robe_color=(0.94, 0.90, 0.84), sash_color=(0.72, 0.56, 0.28), female=True, has_long_hair=True)),
         ("char_jesus.glb", dict(archetype="jesus", robe_color=(0.96, 0.96, 0.94), sash_color=(0.65, 0.14, 0.16), has_sash=True, has_long_hair=True, has_beard=True)),
+        ("char_father.glb", dict(archetype="father", robe_color=(0.99, 0.98, 0.95), sash_color=(0.94, 0.78, 0.28), hair_color=(0.86, 0.88, 0.92), has_sash=True, has_long_hair=True, has_beard=True, has_halo=True)),
         ("char_angel.glb", dict(archetype="angel", robe_color=(0.98, 0.97, 0.92), sash_color=(0.95, 0.80, 0.30), has_sash=True, has_wings=True)),
         ("char_lucifer.glb", dict(archetype="lucifer", robe_color=(0.12, 0.08, 0.10), sash_color=(0.55, 0.06, 0.08), skin_color=(0.76, 0.62, 0.56), hair_color=(0.06, 0.05, 0.06), has_sash=True, has_wings=True, dark_wings=True)),
     ]

@@ -9,6 +9,7 @@ const ARCHETYPE_FILES = {
   male: 'models/char_male.glb',
   female: 'models/char_female.glb',
   jesus: 'models/char_jesus.glb',
+  father: 'models/char_father.glb',
   angel: 'models/char_angel.glb',
   lucifer: 'models/char_lucifer.glb'
 };
@@ -41,7 +42,8 @@ export function preloadCharacterModels() {
 // Iniciar precarga automáticamente al importar el módulo
 preloadCharacterModels();
 
-function pickArchetype({ robeColor, hasBeard, hasLongHair, hasWings, gender }) {
+function pickArchetype({ archetype, robeColor, hasBeard, hasLongHair, hasWings, gender }) {
+  if (archetype && ARCHETYPE_FILES[archetype]) return archetype;
   if (hasWings) {
     const c = new THREE.Color(robeColor);
     const luma = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
@@ -187,6 +189,7 @@ function createFromBlenderGLB(archetype, opts) {
  * Usa los modelos .glb de Blender cuando están cargados, con fallback procedural.
  */
 export function createRealisticCharacter({
+  archetype: forcedArchetype = null,
   robeColor = '#f1f5f9',
   skinColor = '#eab696',
   hairColor = '#3b281c',
@@ -201,8 +204,8 @@ export function createRealisticCharacter({
   hasWings = false,
   gender = 'male'
 } = {}) {
-  const archetype = pickArchetype({ robeColor, hasBeard, hasLongHair, hasWings, gender });
-  const glbChar = createFromBlenderGLB(archetype, {
+  const opts = {
+    archetype: forcedArchetype,
     robeColor,
     skinColor,
     hairColor,
@@ -216,7 +219,9 @@ export function createRealisticCharacter({
     hasLongHair,
     hasWings,
     gender
-  });
+  };
+  const archetype = pickArchetype(opts);
+  const glbChar = createFromBlenderGLB(archetype, opts);
   if (glbChar) return glbChar;
 
   const group = new THREE.Group();
@@ -458,7 +463,7 @@ export function createRealisticCharacter({
     }
   });
 
-  return {
+  const fig = {
     group,
     hipPivot,
     torsoPivot,
@@ -470,6 +475,42 @@ export function createRealisticCharacter({
     head: headGroup,
     phase: Math.random() * Math.PI * 2
   };
+
+  // Si los .glb de Blender aún se estaban descargando, hidratar en cuanto terminen
+  preloadCharacterModels().then(() => {
+    const hydrated = createFromBlenderGLB(archetype, opts);
+    if (!hydrated) return;
+    // Copiar poses aplicadas al fallback
+    hydrated.skirt.visible = fig.skirt.visible;
+    hydrated.hipPivot.position.y = fig.hipPivot.position.y;
+    hydrated.torsoPivot.rotation.copy(fig.torsoPivot.rotation);
+    hydrated.head.rotation.copy(fig.head.rotation);
+    hydrated.leftArm.shoulder.rotation.copy(fig.leftArm.shoulder.rotation);
+    hydrated.leftArm.elbow.rotation.copy(fig.leftArm.elbow.rotation);
+    hydrated.rightArm.shoulder.rotation.copy(fig.rightArm.shoulder.rotation);
+    hydrated.rightArm.elbow.rotation.copy(fig.rightArm.elbow.rotation);
+    hydrated.leftLeg.legPivot.rotation.copy(fig.leftLeg.legPivot.rotation);
+    hydrated.leftLeg.kneePivot.rotation.copy(fig.leftLeg.kneePivot.rotation);
+    hydrated.rightLeg.legPivot.rotation.copy(fig.rightLeg.legPivot.rotation);
+    hydrated.rightLeg.kneePivot.rotation.copy(fig.rightLeg.kneePivot.rotation);
+
+    while (fig.group.children.length > 0) {
+      fig.group.remove(fig.group.children[0]);
+    }
+    while (hydrated.group.children.length > 0) {
+      fig.group.add(hydrated.group.children[0]);
+    }
+    fig.hipPivot = hydrated.hipPivot;
+    fig.torsoPivot = hydrated.torsoPivot;
+    fig.skirt = hydrated.skirt;
+    fig.leftArm = hydrated.leftArm;
+    fig.rightArm = hydrated.rightArm;
+    fig.leftLeg = hydrated.leftLeg;
+    fig.rightLeg = hydrated.rightLeg;
+    fig.head = hydrated.head;
+  });
+
+  return fig;
 }
 
 /** Pose arrodillado orando */

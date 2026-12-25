@@ -276,6 +276,7 @@ export function buildInteriorScene(stationId) {
       root.add(createLightShaft(0, 8, -5.5, 2.5, 6.2, 16, '#fff3b0', 0.16));
 
       const father = createRealisticCharacter({
+        archetype: 'father',
         robeColor: '#ffffff',
         hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
@@ -283,6 +284,7 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.9,
         scale: 1.35,
         hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
       father.group.position.set(0, 1.55, -5.5);
@@ -290,6 +292,7 @@ export function buildInteriorScene(stationId) {
 
       // Jehová (Jesucristo) en blanco luminoso a la derecha
       const jehovah = createRealisticCharacter({
+        archetype: 'jesus',
         robeColor: '#fffdf5',
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
@@ -304,13 +307,16 @@ export function buildInteriorScene(stationId) {
       jehovah.group.lookAt(0, 1.6, -5.5);
       root.add(jehovah.group);
 
-      // Lucifer a la izquierda con postura orgullosa
+      // Lucifer a la izquierda con postura orgullosa y alas oscuras
       const lucifer = createRealisticCharacter({
+        archetype: 'lucifer',
         robeColor: '#8b2635',
         hairColor: '#1f1614',
+        sashColor: '#660708',
         emissive: '#660708',
         emissiveIntensity: 0.4,
         scale: 1.16,
+        hasWings: true,
         isSpirit: true
       });
       lucifer.group.position.set(-2.6, 0, -0.5);
@@ -323,11 +329,15 @@ export function buildInteriorScene(stationId) {
         const tier = i % 3;
         const r = 7.2 + tier * 3.4;
         const angle = -Math.PI * 0.1 + ((i / 42) * Math.PI * 1.2);
+        const isAngel = i % 5 === 0;
         const fig = createRealisticCharacter({
+          archetype: isAngel ? 'angel' : (i % 2 === 0 ? 'male' : 'female'),
           robeColor: '#e2ecff',
+          sashColor: isAngel ? '#ffd97d' : null,
           emissive: '#ffd97d',
           emissiveIntensity: 0.4,
           scale: 0.8,
+          hasWings: isAngel,
           isSpirit: true,
           gender: i % 2 === 0 ? 'male' : 'female'
         });
