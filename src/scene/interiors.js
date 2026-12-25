@@ -39,6 +39,9 @@ function loadStageGLB(relPath, targetGroup) {
 STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}models/stage_premortal.glb`, (gltf) => {
   STAGE_CACHE.set('models/stage_premortal.glb', gltf.scene);
 });
+STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}models/stage_creation.glb`, (gltf) => {
+  STAGE_CACHE.set('models/stage_creation.glb', gltf.scene);
+});
 
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
   const g = new THREE.Group();
@@ -444,7 +447,9 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'creation': {
-      // 2 personajes: Jehová y Miguel (Adán), más planeta interactivo con los 6 días de la Creación
+      // 2 personajes: Jehová y Miguel (Adán), más planeta interactivo y observatorio celestial de Blender
+      loadStageGLB('models/stage_creation.glb', root);
+
       const earthGroup = new THREE.Group();
       earthGroup.position.set(0, 3.6, -1);
       root.add(earthGroup);
@@ -504,14 +509,15 @@ export function buildInteriorScene(stationId) {
       root.add(sun, moon);
 
       // Pequeñas figuras de Adán y Eva sobre la tierra en el día 6
-      const adamOnEarth = createRealisticCharacter({ scale: 0.42, robeColor: '#e9edc9' });
+      const adamOnEarth = createRealisticCharacter({ archetype: 'male', scale: 0.42, robeColor: '#e9edc9' });
       adamOnEarth.group.position.set(-0.3, 3.1, 0);
-      const eveOnEarth = createRealisticCharacter({ scale: 0.4, robeColor: '#faedcd', gender: 'female' });
+      const eveOnEarth = createRealisticCharacter({ archetype: 'female', scale: 0.4, robeColor: '#faedcd', gender: 'female' });
       eveOnEarth.group.position.set(0.3, 3.1, 0);
       earthGroup.add(adamOnEarth.group, eveOnEarth.group);
 
       // Jehová y Miguel (Adán) supervisando la Creación
       const jehovah = createRealisticCharacter({
+        archetype: 'jesus',
         robeColor: '#fffdf5',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
@@ -525,6 +531,7 @@ export function buildInteriorScene(stationId) {
       jehovah.group.lookAt(0, 3.6, -1);
 
       const michael = createRealisticCharacter({
+        archetype: 'male',
         robeColor: '#e0ecff',
         sashColor: '#a8dadc',
         emissive: '#90e0ef',
