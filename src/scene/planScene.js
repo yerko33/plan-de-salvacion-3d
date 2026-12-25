@@ -107,6 +107,10 @@ export class PlanScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
+    this.controls.screenSpacePanning = true;
+    this.controls.enablePan = true;
+    this.controls.panSpeed = 1.15;
+    this.controls.rotateSpeed = 0.85;
     this.controls.minDistance = 7;
     this.controls.maxDistance = 120;
     this.controls.target.set(...CAMERA_PRESETS.overview.lookAt);

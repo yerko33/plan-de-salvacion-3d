@@ -540,50 +540,152 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'fall': {
-      // Jardín de Edén exuberante con cascada/río, flores, árboles, Adán y Eva realistas
+      // Jardín de Edén orgánico: colinas suaves, laguna sinuosa, piedras, flores y animales
       const garden = new THREE.Mesh(
-        new THREE.CircleGeometry(17, 48),
+        new THREE.CircleGeometry(19, 64),
         new THREE.MeshStandardMaterial({ map: getGrassTexture(), roughness: 0.9 })
       );
       garden.receiveShadow = true;
       garden.rotation.x = -Math.PI / 2;
       root.add(garden);
 
-      const river = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.8, 28),
-        new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.25, roughness: 0.1 })
-      );
-      river.rotation.x = -Math.PI / 2;
-      river.position.set(-5.2, 0.02, 0);
-      root.add(river);
+      // Colinas suaves en el borde del jardín
+      const hillMat = new THREE.MeshStandardMaterial({ map: getGrassTexture(), color: '#2d6a4f', roughness: 0.92 });
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(4.5 + (i % 3), 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+        hill.scale.set(1.4, 0.45, 1.2);
+        hill.position.set(Math.cos(a) * 14, -0.2, Math.sin(a) * 14);
+        hill.receiveShadow = true;
+        root.add(hill);
+      }
 
-      const path = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.4, 15),
-        new THREE.MeshStandardMaterial({ color: '#b08968', roughness: 0.95 })
-      );
-      path.rotation.x = -Math.PI / 2;
-      path.position.set(0, 0.02, 4);
-      root.add(path);
+      // Laguna y arroyo curvo natural (sin planos cuadrados)
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: '#48cae4',
+        emissive: '#0077b6',
+        emissiveIntensity: 0.25,
+        roughness: 0.08,
+        metalness: 0.2
+      });
+      const pond = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), waterMat);
+      pond.rotation.x = -Math.PI / 2;
+      pond.scale.set(1.3, 0.85, 1);
+      pond.position.set(-5.8, 0.03, 1.2);
+      root.add(pond);
+
+      const streamCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-9, 0.04, -7),
+        new THREE.Vector3(-6.5, 0.04, -3),
+        new THREE.Vector3(-5.8, 0.04, 1.2),
+        new THREE.Vector3(-6.8, 0.04, 6),
+        new THREE.Vector3(-8.5, 0.04, 10)
+      ]);
+      const stream = new THREE.Mesh(new THREE.TubeGeometry(streamCurve, 32, 0.75, 8, false), waterMat);
+      stream.scale.y = 0.08;
+      root.add(stream);
+
+      // Sendero orgánico de piedras redondeadas
+      const stoneMat = new THREE.MeshStandardMaterial({ color: '#b08968', roughness: 0.9 });
+      for (let i = 0; i < 11; i++) {
+        const z = -1.5 + i * 1.1;
+        const x = Math.sin(i * 0.45) * 0.55;
+        const step = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.08, 12), stoneMat);
+        step.position.set(x, 0.04, z);
+        step.receiveShadow = true;
+        root.add(step);
+      }
 
       const knowledgeTree = createDetailedTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.5 });
-      knowledgeTree.position.set(-2.6, 0, -2.5);
+      knowledgeTree.position.set(-2.6, 0, -2.8);
       const lifeTree = createDetailedTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.6 });
       lifeTree.position.set(3.4, 0, -3.5);
       const bg1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.2 });
       bg1.position.set(7.5, 0, 2);
       const bg2 = createDetailedTree({ foliageColor: '#52b788', scale: 1.1 });
-      bg2.position.set(-8.5, 0, -4);
+      bg2.position.set(-9.5, 0, -3.5);
       root.add(knowledgeTree, lifeTree, bg1, bg2);
 
-      // Flores en el jardín
+      // Flores y arbustos
       const flowerColors = ['#ffb703', '#fb8500', '#ffafcc', '#fde4cf'];
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 28; i++) {
         const fl = new THREE.Mesh(
           new THREE.SphereGeometry(0.12, 8, 8),
           new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length] })
         );
-        fl.position.set((Math.sin(i * 7.3) * 9), 0.1, (Math.cos(i * 5.1) * 8));
+        fl.position.set(Math.sin(i * 7.3) * 9, 0.1, Math.cos(i * 5.1) * 8);
         root.add(fl);
+      }
+
+      // Animales en el Jardín de Edén: Ciervo, Conejos y Aves
+      const makeDeer = () => {
+        const d = new THREE.Group();
+        const fur = new THREE.MeshStandardMaterial({ color: '#a97142', roughness: 0.8 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.9), fur);
+        body.position.y = 0.65;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.45, 10), fur);
+        neck.position.set(0, 0.95, 0.35);
+        neck.rotation.x = 0.35;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.32), fur);
+        head.position.set(0, 1.15, 0.48);
+        [
+          [-0.14, 0.35],
+          [0.14, 0.35],
+          [-0.14, -0.35],
+          [0.14, -0.35]
+        ].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.55, 8), fur);
+          leg.position.set(lx, 0.28, lz);
+          d.add(leg);
+        });
+        d.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+        d.add(body, neck, head);
+        return d;
+      };
+
+      const deer = makeDeer();
+      deer.position.set(4.8, 0, 2.2);
+      deer.rotation.y = -0.8;
+      root.add(deer);
+
+      const makeRabbit = () => {
+        const r = new THREE.Group();
+        const fur = new THREE.MeshStandardMaterial({ color: '#e5e5e5', roughness: 0.85 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), fur);
+        body.scale.set(0.9, 0.85, 1.25);
+        body.position.y = 0.18;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), fur);
+        head.position.set(0, 0.32, 0.18);
+        [-0.05, 0.05].forEach((ex) => {
+          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.18, 8), fur);
+          ear.position.set(ex, 0.46, 0.16);
+          r.add(ear);
+        });
+        r.add(body, head);
+        return r;
+      };
+
+      const rabbit1 = makeRabbit();
+      rabbit1.position.set(-2.2, 0, 3.2);
+      const rabbit2 = makeRabbit();
+      rabbit2.position.set(2.5, 0, 4.4);
+      root.add(rabbit1, rabbit2);
+
+      // Aves volando en círculo sobre el jardín
+      const birds = [];
+      for (let i = 0; i < 4; i++) {
+        const b = new THREE.Group();
+        const bMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffe8a3', emissiveIntensity: 0.2 });
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.12), bMat);
+        wingL.position.x = -0.16;
+        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.12), bMat);
+        wingR.position.x = 0.16;
+        b.add(wingL, wingR);
+        b.userData = { wingL, wingR, angle: (i / 4) * Math.PI * 2, radius: 5 + i * 0.8, y: 5.2 + (i % 2) * 0.8 };
+        root.add(b);
+        birds.push(b);
       }
 
       const adam = createRealisticCharacter({ robeColor: '#e9edc9', hairColor: '#4a3525', scale: 1.06 });
@@ -597,7 +699,7 @@ export function buildInteriorScene(stationId) {
       root.add(adam.group, eve.group);
 
       animatables.push((t) => {
-        const walkZ = 1.5 + Math.sin(t * 0.45) * 3.5;
+        const walkZ = 1.5 + Math.sin(t * 0.45) * 3.2;
         const dir = Math.cos(t * 0.45) >= 0 ? 0 : Math.PI;
         adam.group.position.set(-0.65, Math.abs(Math.sin(t * 3.5)) * 0.04, walkZ);
         eve.group.position.set(0.65, Math.abs(Math.sin(t * 3.5 + 0.4)) * 0.04, walkZ);
@@ -607,37 +709,102 @@ export function buildInteriorScene(stationId) {
         adam.rightArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
         eve.leftArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
         eve.rightArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
+
+        rabbit1.position.y = Math.abs(Math.sin(t * 3.2)) * 0.14;
+        rabbit2.position.y = Math.abs(Math.sin(t * 3.2 + 1.5)) * 0.14;
+        deer.rotation.y = -0.8 + Math.sin(t * 0.7) * 0.18;
+
+        birds.forEach((b) => {
+          const a = b.userData.angle + t * 0.45;
+          b.position.set(Math.cos(a) * b.userData.radius, b.userData.y, Math.sin(a) * b.userData.radius);
+          b.rotation.y = -a;
+          const flap = Math.sin(t * 8 + b.userData.angle) * 0.45;
+          b.userData.wingL.rotation.z = flap;
+          b.userData.wingR.rotation.z = -flap;
+        });
       });
       break;
     }
 
     case 'veil': {
-      // Arriba: espacio de la vida preterrenal; centro: el Velo; abajo: llegada a la Tierra
-      const preRealm = new THREE.Mesh(
-        new THREE.CircleGeometry(8, 36),
-        new THREE.MeshStandardMaterial({ color: '#1b2a4a', emissive: '#ffd97d', emissiveIntensity: 0.25 })
-      );
-      preRealm.rotation.x = -Math.PI / 2;
-      preRealm.position.set(0, 6.2, -3);
-      root.add(preRealm);
+      // Escena orgánica y viva del Velo:
+      // Arriba: reino preterrenal dorado | Centro: vórtice de niebla y anillos luminosos | Abajo: Planeta Tierra recibiendo al alma
+      const preGlow = new THREE.PointLight('#ffe89c', 3.5, 24);
+      preGlow.position.set(0, 8, -2);
+      root.add(preGlow);
 
-      // Velo horizontal/inclinado luminoso
-      const veilPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(16, 12, 20, 20),
-        new THREE.MeshBasicMaterial({ color: '#a8dadc', transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+      // Plataforma celestial superior con anillos de luz
+      const preDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(5.5, 48),
+        new THREE.MeshStandardMaterial({
+          color: '#fff8dc',
+          emissive: '#ffd97d',
+          emissiveIntensity: 0.45,
+          transparent: true,
+          opacity: 0.75
+        })
       );
-      veilPlane.rotation.x = Math.PI / 2;
-      veilPlane.position.set(0, 3.0, 0);
-      root.add(veilPlane);
+      preDisc.rotation.x = -Math.PI / 2;
+      preDisc.position.set(0, 6.8, -2.5);
+      root.add(preDisc);
 
-      // Tierra abajo
-      const earthFloor = new THREE.Mesh(
-        new THREE.CircleGeometry(12, 40),
-        new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.85 })
+      // Velo del Olvido: vórtice de anillos translúcidos y espiral de polvo estelar
+      const veilRings = [];
+      for (let i = 0; i < 4; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(4.2 - i * 0.55, 0.12, 16, 64),
+          new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? '#a8dadc' : '#ffe89c',
+            transparent: true,
+            opacity: 0.45 - i * 0.06
+          })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, 3.0 + (i - 1.5) * 0.25, 0);
+        root.add(ring);
+        veilRings.push(ring);
+      }
+
+      const veilMist = new THREE.Mesh(
+        new THREE.CircleGeometry(4.3, 48),
+        new THREE.MeshBasicMaterial({
+          color: '#a8dadc',
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
       );
-      earthFloor.rotation.x = -Math.PI / 2;
-      earthFloor.position.set(0, -1.5, 2);
-      root.add(earthFloor);
+      veilMist.rotation.x = Math.PI / 2;
+      veilMist.position.set(0, 3.0, 0);
+      root.add(veilMist);
+
+      // Partículas estelares girando en el velo
+      const vCount = 280;
+      const vPos = new Float32Array(vCount * 3);
+      for (let i = 0; i < vCount; i++) {
+        const r = 1.2 + Math.random() * 4.5;
+        const a = Math.random() * Math.PI * 2;
+        vPos[i * 3] = Math.cos(a) * r;
+        vPos[i * 3 + 1] = 2.4 + Math.random() * 1.3;
+        vPos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const vGeo = new THREE.BufferGeometry();
+      vGeo.setAttribute('position', new THREE.BufferAttribute(vPos, 3));
+      const vParticles = new THREE.Points(
+        vGeo,
+        new THREE.PointsMaterial({ color: '#e0fbfc', size: 0.18, transparent: true, opacity: 0.85 })
+      );
+      root.add(vParticles);
+
+      // Planeta Tierra orgánico abajo recibiendo al espíritu
+      const earthBelow = new THREE.Mesh(
+        new THREE.SphereGeometry(4.8, 48, 48),
+        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.35, metalness: 0.1 })
+      );
+      earthBelow.position.set(0, -5.2, 2.2);
+      earthBelow.receiveShadow = true;
+      root.add(earthBelow);
 
       const soul = createRealisticCharacter({
         robeColor: '#fffdf5',
@@ -649,114 +816,176 @@ export function buildInteriorScene(stationId) {
       root.add(soul.group);
 
       animatables.push((t) => {
+        earthBelow.rotation.y = t * 0.18;
+        vParticles.rotation.y = t * 0.35;
+        veilRings.forEach((r, idx) => {
+          r.rotation.z = t * (0.25 + idx * 0.1);
+        });
+
         const prog = (t * 0.18) % 1;
-        const y = 6.2 - prog * 7.7;
-        const z = -3 + prog * 5;
+        const y = 6.8 - prog * 7.2;
+        const z = -2.5 + prog * 4.5;
         soul.group.position.set(0, y, z);
-        soul.leftArm.shoulder.rotation.x = -0.3 + Math.sin(t * 3) * 0.2;
-        soul.rightArm.shoulder.rotation.x = -0.3 - Math.sin(t * 3) * 0.2;
+        soul.leftArm.shoulder.rotation.x = -0.35 + Math.sin(t * 3) * 0.22;
+        soul.rightArm.shoulder.rotation.x = -0.35 - Math.sin(t * 3) * 0.22;
       });
       break;
     }
 
     case 'mortal': {
-      // Línea temporal en la Vida Terrenal: 1. Arrepentimiento, 2. Bautismo, 3. Don Espíritu Santo, 4. Familia en el Templo
+      // Vida Terrenal ambientada por etapas + postura corregida de imposición de manos
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(20, 48),
-        new THREE.MeshStandardMaterial({ color: '#243b55', roughness: 0.85 })
+        new THREE.CircleGeometry(21, 56),
+        new THREE.MeshStandardMaterial({ map: getGrassTexture(), color: '#243b55', roughness: 0.88 })
       );
+      ground.receiveShadow = true;
       ground.rotation.x = -Math.PI / 2;
       root.add(ground);
 
-      // 1. Arrepentimiento (izquierda)
+      // 1. Arrepentimiento: bosque sereno con árboles, rocas y luz cálida
       const repentGroup = new THREE.Group();
-      repentGroup.position.set(-9, 0, 1);
+      repentGroup.position.set(-9.5, 0, 1);
+      const rTree1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.05 });
+      rTree1.position.set(-1.8, 0, -1.5);
+      const rTree2 = createDetailedTree({ foliageColor: '#40916c', scale: 0.85 });
+      rTree2.position.set(1.6, 0, -1.8);
+      const rRock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85, 0),
+        new THREE.MeshStandardMaterial({ map: getStoneTexture('#6c757d', '#495057'), roughness: 0.9 })
+      );
+      rRock.scale.set(1.4, 0.6, 1.1);
+      rRock.position.set(0, 0.25, -1.0);
       const repentFig = createRealisticCharacter({ robeColor: '#cbd5e1', scale: 1.0 });
       poseKneelPray(repentFig);
-      repentGroup.add(repentFig.group, createLightShaft(0, 4, 0, 0.7, 1.8, 8, '#ffe89c', 0.14));
+      repentGroup.add(rTree1, rTree2, rRock, repentFig.group, createLightShaft(0, 4, 0, 0.7, 1.8, 8, '#ffe89c', 0.14));
       root.add(repentGroup);
 
-      // 2. Bautismo por inmersión
+      // 2. Bautismo por inmersión: bautisterio con columnas, suelo de mármol y plantas
       const bapGroup = new THREE.Group();
-      bapGroup.position.set(-3, 0, -1);
+      bapGroup.position.set(-3.2, 0, -1);
+      const bapPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.0, 3.2, 0.16, 32),
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#e9ecef', '#cbd5e1'), roughness: 0.25 })
+      );
+      bapPad.position.y = 0.08;
+      bapPad.receiveShadow = true;
       const font = new THREE.Mesh(
         new THREE.CylinderGeometry(1.7, 1.5, 0.8, 24),
-        new THREE.MeshStandardMaterial({ color: '#e9ecef', roughness: 0.3 })
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8f9fa', '#cbd5e1'), roughness: 0.25 })
       );
-      font.position.y = 0.4;
+      font.position.y = 0.45;
+      font.castShadow = true;
       const water = new THREE.Mesh(
         new THREE.CircleGeometry(1.55, 24),
         new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.35 })
       );
       water.rotation.x = -Math.PI / 2;
-      water.position.y = 0.81;
+      water.position.y = 0.86;
+      [-2.1, 2.1].forEach((px) => {
+        const col = createPillar(4.2, 0.2, '#f8f9fa', '#e2e8f0');
+        col.position.set(px, 0.15, -1.6);
+        bapGroup.add(col);
+      });
       const baptizer = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
-      baptizer.group.position.set(-0.45, 0.25, 0);
+      baptizer.group.position.set(-0.45, 0.28, 0);
       baptizer.rightArm.shoulder.rotation.x = -1.2;
       const candidate = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.92 });
-      candidate.group.position.set(0.45, 0.2, 0);
-      bapGroup.add(font, water, baptizer.group, candidate.group);
+      candidate.group.position.set(0.45, 0.22, 0);
+      bapGroup.add(bapPad, font, water, baptizer.group, candidate.group);
       root.add(bapGroup);
 
-      // 3. Don del Espíritu Santo (imposición de manos)
+      // 3. Don del Espíritu Santo: salón de capilla con alfombra, púlpito, poseedores rectos y manos sobre la cabeza
       const confirmGroup = new THREE.Group();
-      confirmGroup.position.set(3.2, 0, 0.5);
-      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
-      chair.position.y = 0.25;
+      confirmGroup.position.set(3.4, 0, 0.5);
+      const chapelRug = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32),
+        new THREE.MeshStandardMaterial({ color: '#4a2c2a', roughness: 0.9 })
+      );
+      chapelRug.position.y = 0.04;
+      chapelRug.receiveShadow = true;
+      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.65), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
+      chair.position.y = 0.24;
       const seated = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
       poseSit(seated);
       seated.group.position.set(0, 0.1, 0);
+
+      // Poseedores del sacerdocio completamente rectos (lookAt a y=0) con manos sobre la cabeza del sentado
       const elder1 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
-      elder1.group.position.set(-0.7, 0, -0.35);
-      elder1.group.lookAt(0, 1, 0);
-      elder1.rightArm.shoulder.rotation.x = -1.1;
+      elder1.group.position.set(-0.48, 0, -0.45);
+      elder1.group.lookAt(0, 0, 0);
+      elder1.rightArm.shoulder.rotation.set(-1.32, 0, -0.18);
+      elder1.rightArm.elbow.rotation.x = -0.25;
+      elder1.leftArm.shoulder.rotation.set(-1.25, 0, 0.12);
+      elder1.leftArm.elbow.rotation.x = -0.25;
+
       const elder2 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
-      elder2.group.position.set(0.7, 0, -0.35);
-      elder2.group.lookAt(0, 1, 0);
-      elder2.leftArm.shoulder.rotation.x = -1.1;
-      confirmGroup.add(chair, seated.group, elder1.group, elder2.group);
+      elder2.group.position.set(0.48, 0, -0.45);
+      elder2.group.lookAt(0, 0, 0);
+      elder2.leftArm.shoulder.rotation.set(-1.32, 0, 0.18);
+      elder2.leftArm.elbow.rotation.x = -0.25;
+      elder2.rightArm.shoulder.rotation.set(-1.25, 0, -0.12);
+      elder2.rightArm.elbow.rotation.x = -0.25;
+
+      confirmGroup.add(chapelRug, chair, seated.group, elder1.group, elder2.group);
       root.add(confirmGroup);
 
-      // 4. Familia entrando al Templo
+      // 4. Familia entrando al Templo: jardines del templo, cipreses, espejo de agua y camino de piedra
       const templeGroup = new THREE.Group();
-      templeGroup.position.set(9.5, 0, -2.5);
-      const tMat = new THREE.MeshStandardMaterial({ color: '#f8f9fa', emissive: '#ffe8a3', emissiveIntensity: 0.22, roughness: 0.2 });
-      const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.0), tMat);
-      tBase.position.y = 1.25;
+      templeGroup.position.set(10.0, 0, -2.5);
+      const tMat = new THREE.MeshStandardMaterial({
+        color: '#f8f9fa',
+        map: getMarbleTexture('#f8f9fa', '#e2e8f0'),
+        emissive: '#ffe8a3',
+        emissiveIntensity: 0.2,
+        roughness: 0.2
+      });
+      const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 3.0), tMat);
+      tBase.position.y = 1.3;
+      tBase.castShadow = true;
       const tTower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 1.1), tMat);
-      tTower.position.y = 3.8;
-      const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.8, 4), tMat);
-      tSpire.position.y = 6.1;
+      tTower.position.y = 3.9;
+      tTower.castShadow = true;
+      const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.9, 4), tMat);
+      tSpire.position.y = 6.2;
       tSpire.rotation.y = Math.PI / 4;
-      templeGroup.add(tBase, tTower, tSpire);
+
+      const walkway = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.06, 5.5),
+        new THREE.MeshStandardMaterial({ map: getStoneTexture('#cbd5e1', '#94a3b8') })
+      );
+      walkway.position.set(0, 0.03, 3.6);
+      walkway.receiveShadow = true;
+
+      // Cipreses y flores alrededor del templo
+      [-2.8, 2.8].forEach((tx) => {
+        const tree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 0.9 });
+        tree.position.set(tx, 0, 1.5);
+        templeGroup.add(tree);
+      });
 
       const dad = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0 });
       const mom = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.96, gender: 'female', hasLongHair: true });
       const child = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.65 });
-      templeGroup.add(dad.group, mom.group, child.group);
+      templeGroup.add(tBase, tTower, tSpire, walkway, dad.group, mom.group, child.group);
       root.add(templeGroup);
 
       subSteps = [
-        { title: '1. Arrepentimiento', desc: 'La persona se arrodilla con humildad en oración para arrepentirse y volverse a Dios.' },
-        { title: '2. Bautismo por Inmersión', desc: 'Convenio sagrado del bautismo por alguien con la autoridad del sacerdocio.' },
-        { title: '3. Don del Espíritu Santo', desc: 'Confirmación y recepción del don del Espíritu Santo mediante imposición de manos.' },
-        { title: '4. Familia en el Templo', desc: 'La familia entra junta a la Casa del Señor para hacer convenios eternos.' }
+        { title: '1. Arrepentimiento', desc: 'En un momento de quietud, la persona se arrodilla en oración para arrepentirse y volverse a Dios.' },
+        { title: '2. Bautismo por Inmersión', desc: 'En el bautisterio, realiza el convenio sagrado del bautismo por alguien con la autoridad del sacerdocio.' },
+        { title: '3. Don del Espíritu Santo', desc: 'Recibe la confirmación y el don del Espíritu Santo mediante imposición de manos.' },
+        { title: '4. Familia en el Templo', desc: 'La familia camina junta por los jardines hacia la Casa del Señor para hacer convenios eternos.' }
       ];
       setSubStep = (idx) => {
-        const targets = [-9, -3, 3.2, 9.5];
-        const x = targets[idx] ?? 0;
-        repentGroup.scale.setScalar(idx === 0 ? 1.12 : 1);
-        bapGroup.scale.setScalar(idx === 1 ? 1.12 : 1);
-        confirmGroup.scale.setScalar(idx === 2 ? 1.12 : 1);
+        repentGroup.scale.setScalar(idx === 0 ? 1.1 : 1);
+        bapGroup.scale.setScalar(idx === 1 ? 1.1 : 1);
+        confirmGroup.scale.setScalar(idx === 2 ? 1.1 : 1);
         templeGroup.scale.setScalar(idx === 3 ? 1.08 : 1);
-        root.userData.focusTargetX = x;
       };
 
       animatables.push((t) => {
-        // Animación sutil del bautismo y familia caminando hacia el templo
-        const z = 4.2 - ((t * 0.7) % 2.4);
-        dad.group.position.set(-0.6, 0, z);
-        mom.group.position.set(0.6, 0, z);
+        const z = 4.6 - ((t * 0.7) % 2.4);
+        dad.group.position.set(-0.55, 0, z);
+        mom.group.position.set(0.55, 0, z);
         child.group.position.set(0, 0, z + 0.35);
         dad.group.rotation.y = Math.PI;
         mom.group.rotation.y = Math.PI;
