@@ -36,11 +36,14 @@ function loadStageGLB(relPath, targetGroup) {
   return false;
 }
 
-STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}models/stage_premortal.glb`, (gltf) => {
-  STAGE_CACHE.set('models/stage_premortal.glb', gltf.scene);
-});
-STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}models/stage_creation.glb`, (gltf) => {
-  STAGE_CACHE.set('models/stage_creation.glb', gltf.scene);
+[
+  'premortal', 'creation', 'fall', 'veil', 'mortal', 'atonement',
+  'spirit-paradise', 'spirit-prison', 'resurrection', 'celestial', 'terrestrial', 'telestial'
+].forEach((id) => {
+  const path = `models/stage_${id}.glb`;
+  STAGE_LOADER.load(`${import.meta.env?.BASE_URL || '/'}${path}`, (gltf) => {
+    STAGE_CACHE.set(path, gltf.scene);
+  });
 });
 
 function createPillar(height = 10, radius = 0.42, color = '#f8f9fa', emissive = '#ffe8a3') {
@@ -581,7 +584,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'fall': {
-      // Jardín de Edén orgánico: colinas suaves, laguna sinuosa, piedras, flores y animales
+      // Jardín de Edén orgánico: colinas suaves, laguna sinuosa, piedras, flores, animales y santuario de Blender
+      loadStageGLB('models/stage_fall.glb', root);
       const garden = new THREE.Mesh(
         new THREE.CircleGeometry(19, 64),
         new THREE.MeshStandardMaterial({ map: getGrassTexture(), roughness: 0.9 })
@@ -881,8 +885,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'veil': {
-      // Escena orgánica y viva del Velo:
-      // Arriba: reino preterrenal dorado | Centro: vórtice de niebla y anillos luminosos | Abajo: Planeta Tierra recibiendo al alma
+      // Escena orgánica y viva del Velo + portal arquitectónico de Blender
+      loadStageGLB('models/stage_veil.glb', root);
       const preGlow = new THREE.PointLight('#ffe89c', 3.5, 24);
       preGlow.position.set(0, 8, -2);
       root.add(preGlow);
@@ -987,14 +991,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'mortal': {
-      // Vida Terrenal ambientada por etapas + postura corregida de imposición de manos
-      const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(21, 56),
-        new THREE.MeshStandardMaterial({ map: getGrassTexture(), color: '#243b55', roughness: 0.88 })
-      );
-      ground.receiveShadow = true;
-      ground.rotation.x = -Math.PI / 2;
-      root.add(ground);
+      // Vida Terrenal ambientada por etapas con patio y pórtico de Blender
+      loadStageGLB('models/stage_mortal.glb', root);
 
       // 1. Arrepentimiento: bosque sereno con árboles, rocas y luz cálida
       const repentGroup = new THREE.Group();
@@ -1149,13 +1147,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'atonement': {
-      // Línea temporal de la Expiación: 1. Getsemaní, 2. Juicio, 3. Azotes, 4. Crucifixión, 5. Resurrección
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(22, 48),
-        new THREE.MeshStandardMaterial({ color: '#181c30', roughness: 0.78 })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
+      // Línea temporal de la Expiación con escenario de piedra de Jerusalén de Blender
+      loadStageGLB('models/stage_atonement.glb', root);
 
       // 1. Getsemaní
       const geth = new THREE.Group();
@@ -1247,14 +1240,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'spirit-paradise': {
-      // Paraíso Espiritual: al dar clic en un personaje (o usar sub-botones) se alterna entre:
-      // Escena 1: Frente a Dios conversando | Escena 2: Viendo su vida en la tierra (conocimiento perfecto)
-      const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(18, 48),
-        new THREE.MeshStandardMaterial({ color: '#2b5848', emissive: '#52b788', emissiveIntensity: 0.14 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      root.add(ground);
+      // Paraíso Espiritual con jardín de mármol marfil y esmeralda de Blender
+      loadStageGLB('models/stage_spirit-paradise.glb', root);
 
       for (let i = 0; i < 4; i++) {
         const a = (i / 4) * Math.PI * 2 + 0.6;
@@ -1352,13 +1339,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'spirit-prison': {
-      // Actitud de espera y arrepentimiento + varios personajes llegando a enseñar
-      const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(17, 40),
-        new THREE.MeshStandardMaterial({ color: '#212529', roughness: 0.95 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      root.add(ground);
+      // Prisión Espiritual: anfiteatro de basalto y antorchas de Blender
+      loadStageGLB('models/stage_spirit-prison.glb', root);
 
       root.add(createLightShaft(0, 7.5, -2.5, 2.0, 6.0, 15, '#ffe89c', 0.16));
 
@@ -1406,13 +1388,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'resurrection': {
-      // Juicio Final: persona frente al trono de Dios, Jesucristo a su lado como Abogado, y púlpito con el Libro de la Vida
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(18, 64),
-        new THREE.MeshStandardMaterial({ color: '#e9ecef', emissive: '#ffffff', emissiveIntensity: 0.2, roughness: 0.18 })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
+      // Juicio Final: salón de mármol blanco y oro de Blender
+      loadStageGLB('models/stage_resurrection.glb', root);
 
       root.add(createLightShaft(0, 8, -5.5, 2.5, 5.5, 16, '#ffffff', 0.16));
 
@@ -1489,25 +1466,11 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'celestial': {
-      // Reino Celestial: casas celestiales, mar de vidrio, arriba en el centro Trono de Dios con Jesucristo y ángeles
+      // Reino Celestial: terraza de cristal y oro de Blender
+      loadStageGLB('models/stage_celestial.glb', root);
       const celestialGlow = new THREE.PointLight('#fff3b0', 5.5, 55);
       celestialGlow.position.set(0, 12, -6);
       root.add(celestialGlow);
-
-      const seaOfGlass = new THREE.Mesh(
-        new THREE.CircleGeometry(24, 64),
-        new THREE.MeshStandardMaterial({
-          color: '#fffaf0',
-          map: getMarbleTexture('#fffaf0', '#f3e5ab'),
-          emissive: '#ffd97d',
-          emissiveIntensity: 0.24,
-          roughness: 0.1,
-          metalness: 0.42
-        })
-      );
-      seaOfGlass.receiveShadow = true;
-      seaOfGlass.rotation.x = -Math.PI / 2;
-      root.add(seaOfGlass);
 
       root.add(createLightShaft(0, 10, -8, 3.5, 8.0, 20, '#fff3b0', 0.18));
 
@@ -1607,13 +1570,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'terrestrial': {
-      // Reino Terrestre: casas más sencillas que las celestiales, luz plateada y visita de Jesucristo
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(19, 48),
-        new THREE.MeshStandardMaterial({ color: '#2b3a67', emissive: '#a5b4fc', emissiveIntensity: 0.18, roughness: 0.35 })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
+      // Reino Terrestre: santuario plateado y zafiro de Blender
+      loadStageGLB('models/stage_terrestrial.glb', root);
 
       // Casas sencillas (sin columnas doradas ni brillo intenso)
       [
@@ -1666,13 +1624,8 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'telestial': {
-      // Reino Telestial: valle estrellado, rocas, fogatas/faroles, personas sentadas y otras orando
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(18, 40),
-        new THREE.MeshStandardMaterial({ color: '#241b35', emissive: '#7b2cbf', emissiveIntensity: 0.12 })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      root.add(floor);
+      // Reino Telestial: observatorio estelar amatista y plata de Blender
+      loadStageGLB('models/stage_telestial.glb', root);
 
       // Rocas y faroles cálidos
       for (let i = 0; i < 8; i++) {
