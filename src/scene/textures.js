@@ -101,35 +101,86 @@ export function getFabricTexture(base = '#f1f5f9') {
   return tex;
 }
 
+export function getOceanTexture() {
+  const key = 'ocean_only';
+  if (cache.has(key)) return cache.get(key);
+
+  const tex = makeCanvas(512, (ctx, s) => {
+    const grad = ctx.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, '#1e6091');
+    grad.addColorStop(0.5, '#184e77');
+    grad.addColorStop(1, '#1e6091');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    // Sutiles corrientes marinas
+    ctx.strokeStyle = 'rgba(144, 224, 239, 0.14)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 28; i++) {
+      ctx.beginPath();
+      const y = (i * 19) % s;
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(s * 0.33, y + 10, s * 0.66, y - 10, s, y);
+      ctx.stroke();
+    }
+  });
+  cache.set(key, tex);
+  return tex;
+}
+
 export function getEarthTexture() {
   const key = 'earth';
   if (cache.has(key)) return cache.get(key);
 
   const tex = makeCanvas(512, (ctx, s) => {
-    // Océano profundo
-    ctx.fillStyle = '#145da0';
+    // Océano profundo con gradiente
+    const grad = ctx.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, '#1b4965');
+    grad.addColorStop(0.5, '#145da0');
+    grad.addColorStop(1, '#1b4965');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, s, s);
 
-    // Continentes orgánicos
-    ctx.fillStyle = '#2d6a4f';
-    const blobs = [
-      [110, 160, 58, 85],
-      [145, 290, 42, 70],
-      [275, 145, 72, 65],
-      [310, 250, 50, 62],
-      [410, 190, 60, 55],
-      [430, 320, 38, 30]
+    // Continentes bien definidos con borde costero claro, tierra seca y vegetación densa
+    const continents = [
+      [115, 165, 56, 82, -0.2],
+      [148, 295, 40, 68, 0.15],
+      [280, 150, 74, 62, 0.1],
+      [315, 255, 48, 60, -0.15],
+      [415, 195, 58, 52, 0.25],
+      [432, 325, 36, 28, 0.1]
     ];
-    blobs.forEach(([cx, cy, rx, ry]) => {
+
+    continents.forEach(([cx, cy, rx, ry, rot]) => {
+      // Borde costero arenoso / tierra seca
+      ctx.fillStyle = '#c2a878';
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx + 5, ry + 5, rot, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Masa continental verde base
+      ctx.fillStyle = '#2d6a4f';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Zonas de vegetación exuberante
+      ctx.fillStyle = '#52b788';
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.18, cy - ry * 0.12, rx * 0.55, ry * 0.52, rot, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Zonas áridas / cordilleras definidas
+      ctx.fillStyle = '#a98467';
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.25, cy + ry * 0.18, rx * 0.28, ry * 0.22, rot, 0, Math.PI * 2);
       ctx.fill();
     });
 
     // Casquetes polares
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, s, 26);
-    ctx.fillRect(0, s - 26, s, 26);
+    ctx.fillRect(0, 0, s, 22);
+    ctx.fillRect(0, s - 22, s, 22);
   });
   cache.set(key, tex);
   return tex;

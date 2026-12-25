@@ -4,6 +4,7 @@ import {
   getMarbleTexture,
   getGrassTexture,
   getStoneTexture,
+  getOceanTexture,
   getEarthTexture,
   getBookPageTexture
 } from './textures.js';
@@ -447,19 +448,41 @@ export function buildInteriorScene(stationId) {
       interactiveObjects.push({ mesh: coreSphere, action: () => setSubStep((currentDay + 1) % 6) });
 
       // Capas dinámicas según el día de la creación
-      const waterLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.13, 48, 48),
-        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.32, metalness: 0.12 })
+      const oceanLayer = new THREE.Mesh(
+        new THREE.SphereGeometry(3.12, 48, 48),
+        new THREE.MeshStandardMaterial({ map: getOceanTexture(), roughness: 0.25, metalness: 0.15 })
       );
       const landLayer = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(3.16, 2),
-        new THREE.MeshStandardMaterial({ color: '#52b788', wireframe: true, transparent: true, opacity: 0.3 })
+        new THREE.SphereGeometry(3.14, 48, 48),
+        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.45, metalness: 0.08 })
       );
       const cloudLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.26, 32, 32),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.22 })
+        new THREE.SphereGeometry(3.26, 36, 36),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, roughness: 0.9 })
       );
-      earthGroup.add(waterLayer, landLayer, cloudLayer);
+
+      // Vegetación 3D en relieve sobre los continentes (Día 3+)
+      const miniForest = new THREE.Group();
+      const treeMat = new THREE.MeshStandardMaterial({ color: '#40916c', roughness: 0.75 });
+      [
+        [0, 3.16, 0.4],
+        [0.8, 3.02, 0.7],
+        [-0.9, 2.98, 0.5],
+        [1.9, 2.2, 1.1],
+        [-2.0, 2.1, -1.0],
+        [0.5, 2.3, 2.0],
+        [-0.6, 2.4, -1.9],
+        [2.6, 1.1, -1.2],
+        [-2.5, 1.2, 1.4]
+      ].forEach(([tx, ty, tz]) => {
+        const tree = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 7), treeMat);
+        const pos = new THREE.Vector3(tx, ty, tz).normalize().multiplyScalar(3.26);
+        tree.position.copy(pos);
+        tree.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        miniForest.add(tree);
+      });
+
+      earthGroup.add(oceanLayer, landLayer, miniForest, cloudLayer);
 
       const sun = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 24), new THREE.MeshBasicMaterial({ color: '#ffd97d' }));
       sun.position.set(9, 7, -5);
@@ -506,9 +529,10 @@ export function buildInteriorScene(stationId) {
       let currentDay = 0;
       const applyDay = (dayIdx) => {
         currentDay = dayIdx;
-        waterLayer.visible = dayIdx >= 1;
+        oceanLayer.visible = dayIdx === 1;
         cloudLayer.visible = dayIdx >= 1;
         landLayer.visible = dayIdx >= 2;
+        miniForest.visible = dayIdx >= 2;
         sun.visible = dayIdx >= 3;
         moon.visible = dayIdx >= 3;
         adamOnEarth.group.visible = dayIdx >= 5;
@@ -549,13 +573,13 @@ export function buildInteriorScene(stationId) {
       garden.rotation.x = -Math.PI / 2;
       root.add(garden);
 
-      // Colinas suaves en el borde del jardín
+      // Lomitas suaves y bajas en el borde del jardín (tamaño reducido)
       const hillMat = new THREE.MeshStandardMaterial({ map: getGrassTexture(), color: '#2d6a4f', roughness: 0.92 });
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const hill = new THREE.Mesh(new THREE.SphereGeometry(4.5 + (i % 3), 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
-        hill.scale.set(1.4, 0.45, 1.2);
-        hill.position.set(Math.cos(a) * 14, -0.2, Math.sin(a) * 14);
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (i % 2) * 0.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+        hill.scale.set(1.2, 0.22, 1.0);
+        hill.position.set(Math.cos(a) * 15.5, -0.05, Math.sin(a) * 15.5);
         hill.receiveShadow = true;
         root.add(hill);
       }
@@ -617,31 +641,72 @@ export function buildInteriorScene(stationId) {
         root.add(fl);
       }
 
-      // Animales en el Jardín de Edén: Ciervo, Conejos y Aves
+      // Animales realistas en el Jardín de Edén: Ciervo con astas, Cordero lanudo, Conejos y Aves
       const makeDeer = () => {
         const d = new THREE.Group();
-        const fur = new THREE.MeshStandardMaterial({ color: '#a97142', roughness: 0.8 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.9), fur);
-        body.position.y = 0.65;
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.45, 10), fur);
-        neck.position.set(0, 0.95, 0.35);
-        neck.rotation.x = 0.35;
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.32), fur);
-        head.position.set(0, 1.15, 0.48);
-        [
-          [-0.14, 0.35],
-          [0.14, 0.35],
-          [-0.14, -0.35],
-          [0.14, -0.35]
-        ].forEach(([lx, lz]) => {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.55, 8), fur);
-          leg.position.set(lx, 0.28, lz);
-          d.add(leg);
+        const fur = new THREE.MeshStandardMaterial({ color: '#9c6644', roughness: 0.78 });
+        const belly = new THREE.MeshStandardMaterial({ color: '#ede0d4', roughness: 0.85 });
+        const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42', roughness: 0.4 });
+        const antlerMat = new THREE.MeshStandardMaterial({ color: '#d5bdaf', roughness: 0.7 });
+
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), fur);
+        torso.scale.set(0.78, 0.82, 1.55);
+        torso.position.y = 0.72;
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), belly);
+        chest.position.set(0, 0.7, 0.34);
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.5, 12), fur);
+        neck.position.set(0, 1.0, 0.42);
+        neck.rotation.x = 0.42;
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.24, 0.56);
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), fur);
+        skull.scale.set(0.85, 0.9, 1.2);
+        const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, 0.18, 10), fur);
+        snout.rotation.x = Math.PI / 2;
+        snout.position.set(0, -0.02, 0.16);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), dark);
+        nose.position.set(0, -0.01, 0.25);
+
+        [-1, 1].forEach((side) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), dark);
+          eye.position.set(side * 0.09, 0.03, 0.07);
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 8), fur);
+          ear.position.set(side * 0.11, 0.1, -0.03);
+          ear.rotation.z = side * -0.5;
+          const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.34, 6), antlerMat);
+          antler.position.set(side * 0.07, 0.22, -0.02);
+          antler.rotation.z = side * -0.25;
+          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.16, 6), antlerMat);
+          branch.position.set(side * 0.12, 0.28, 0.04);
+          branch.rotation.set(0.5, 0, side * -0.6);
+          headGroup.add(eye, ear, antler, branch);
         });
+        headGroup.add(skull, snout, nose);
+
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 8), belly);
+        tail.position.set(0, 0.78, -0.5);
+        tail.rotation.x = -0.8;
+
+        [
+          [-0.14, 0.32],
+          [0.14, 0.32],
+          [-0.14, -0.32],
+          [0.14, -0.32]
+        ].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.032, 0.62, 10), fur);
+          leg.position.set(lx, 0.31, lz);
+          const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.05, 8), dark);
+          hoof.position.set(lx, 0.025, lz);
+          d.add(leg, hoof);
+        });
+
+        d.add(torso, chest, neck, headGroup, tail);
         d.traverse((o) => {
           if (o.isMesh) o.castShadow = true;
         });
-        d.add(body, neck, head);
+        d.userData.head = headGroup;
         return d;
       };
 
@@ -650,20 +715,83 @@ export function buildInteriorScene(stationId) {
       deer.rotation.y = -0.8;
       root.add(deer);
 
+      const makeLamb = () => {
+        const l = new THREE.Group();
+        const wool = new THREE.MeshStandardMaterial({ color: '#f8f9fa', roughness: 0.95 });
+        const faceMat = new THREE.MeshStandardMaterial({ color: '#d5bdaf', roughness: 0.75 });
+        const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42' });
+
+        // Cuerpo lanudo con múltiples esferas suaves
+        [
+          [0, 0.42, 0, 0.24],
+          [0.08, 0.45, 0.12, 0.18],
+          [-0.08, 0.45, -0.1, 0.19],
+          [0, 0.48, -0.14, 0.17]
+        ].forEach(([wx, wy, wz, wr]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(wr, 12, 12), wool);
+          puff.position.set(wx, wy, wz);
+          l.add(puff);
+        });
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), faceMat);
+        head.scale.set(0.85, 0.95, 1.2);
+        head.position.set(0, 0.56, 0.28);
+        [-1, 1].forEach((side) => {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), faceMat);
+          ear.scale.set(1.4, 0.5, 0.6);
+          ear.position.set(side * 0.12, 0.58, 0.24);
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), dark);
+          eye.position.set(side * 0.06, 0.58, 0.37);
+          l.add(ear, eye);
+        });
+        [
+          [-0.09, 0.12],
+          [0.09, 0.12],
+          [-0.09, -0.12],
+          [0.09, -0.12]
+        ].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.28, 8), faceMat);
+          leg.position.set(lx, 0.14, lz);
+          l.add(leg);
+        });
+        l.add(head);
+        l.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
+        return l;
+      };
+
+      const lamb = makeLamb();
+      lamb.position.set(2.4, 0, -0.8);
+      lamb.rotation.y = 0.6;
+      root.add(lamb);
+
       const makeRabbit = () => {
         const r = new THREE.Group();
         const fur = new THREE.MeshStandardMaterial({ color: '#e5e5e5', roughness: 0.85 });
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), fur);
-        body.scale.set(0.9, 0.85, 1.25);
-        body.position.y = 0.18;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), fur);
-        head.position.set(0, 0.32, 0.18);
-        [-0.05, 0.05].forEach((ex) => {
-          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.18, 8), fur);
-          ear.position.set(ex, 0.46, 0.16);
-          r.add(ear);
+        const pink = new THREE.MeshStandardMaterial({ color: '#f4acb7', roughness: 0.6 });
+        const dark = new THREE.MeshStandardMaterial({ color: '#1f2937' });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), fur);
+        body.scale.set(0.88, 0.85, 1.25);
+        body.position.y = 0.16;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 14), fur);
+        head.position.set(0, 0.29, 0.17);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), pink);
+        nose.position.set(0, 0.28, 0.28);
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), fur);
+        tail.position.set(0, 0.14, -0.2);
+        [-1, 1].forEach((side) => {
+          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.2, 8), fur);
+          ear.position.set(side * 0.045, 0.44, 0.14);
+          ear.rotation.z = side * -0.15;
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), dark);
+          eye.position.set(side * 0.06, 0.31, 0.25);
+          r.add(ear, eye);
         });
-        r.add(body, head);
+        r.add(body, head, nose, tail);
+        r.traverse((o) => {
+          if (o.isMesh) o.castShadow = true;
+        });
         return r;
       };
 
@@ -673,16 +801,21 @@ export function buildInteriorScene(stationId) {
       rabbit2.position.set(2.5, 0, 4.4);
       root.add(rabbit1, rabbit2);
 
-      // Aves volando en círculo sobre el jardín
+      // Aves con cuerpo, cabeza, pico y alas curvas volando en círculo
       const birds = [];
       for (let i = 0; i < 4; i++) {
         const b = new THREE.Group();
         const bMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffe8a3', emissiveIntensity: 0.2 });
-        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.12), bMat);
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), bMat);
+        body.scale.set(0.8, 0.8, 1.8);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 6), new THREE.MeshStandardMaterial({ color: '#ffb703' }));
+        beak.rotation.x = Math.PI / 2;
+        beak.position.z = 0.14;
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.14), bMat);
         wingL.position.x = -0.16;
-        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.12), bMat);
+        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.14), bMat);
         wingR.position.x = 0.16;
-        b.add(wingL, wingR);
+        b.add(body, beak, wingL, wingR);
         b.userData = { wingL, wingR, angle: (i / 4) * Math.PI * 2, radius: 5 + i * 0.8, y: 5.2 + (i % 2) * 0.8 };
         root.add(b);
         birds.push(b);
@@ -712,7 +845,11 @@ export function buildInteriorScene(stationId) {
 
         rabbit1.position.y = Math.abs(Math.sin(t * 3.2)) * 0.14;
         rabbit2.position.y = Math.abs(Math.sin(t * 3.2 + 1.5)) * 0.14;
-        deer.rotation.y = -0.8 + Math.sin(t * 0.7) * 0.18;
+        deer.rotation.y = -0.8 + Math.sin(t * 0.7) * 0.15;
+        if (deer.userData.head) {
+          deer.userData.head.rotation.x = Math.sin(t * 1.4) * 0.12;
+        }
+        lamb.rotation.y = 0.6 + Math.cos(t * 0.9) * 0.12;
 
         birds.forEach((b) => {
           const a = b.userData.angle + t * 0.45;
