@@ -202,36 +202,43 @@ export class PlanScene {
       group.position.set(...st.pos);
       group.userData = { station: st };
 
-      // Núcleo principal
+      // Núcleo base sutil (la geometría distintiva va en addStationSymbolism)
       const color = new THREE.Color(st.color);
-      const coreGeo = new THREE.SphereGeometry(st.radius * 0.52, 32, 32);
+      const coreGeo = new THREE.SphereGeometry(st.radius * 0.34, 24, 24);
       const coreMat = new THREE.MeshStandardMaterial({
         color,
         emissive: color,
-        emissiveIntensity: st.id === 'outer-darkness' ? 0.1 : st.id === 'atonement' || st.id === 'celestial' ? 0.9 : 0.45,
-        roughness: st.id === 'outer-darkness' ? 0.9 : 0.25,
-        metalness: 0.15
+        emissiveIntensity: st.id === 'outer-darkness' ? 0.08 : st.id === 'atonement' || st.id === 'celestial' ? 0.65 : 0.32,
+        roughness: st.id === 'outer-darkness' ? 0.9 : 0.3,
+        metalness: 0.15,
+        transparent: true,
+        opacity: st.id === 'creation' || st.id === 'veil' ? 0.18 : 0.55
       });
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.userData = { station: st };
       group.add(coreMesh);
-      this.clickableMeshes.push(coreMesh);
 
-      // Halo exterior translúcido
+      // Halo exterior sutil
       if (st.id !== 'outer-darkness') {
-        const haloGeo = new THREE.SphereGeometry(st.radius * 0.82, 24, 24);
+        const haloGeo = new THREE.SphereGeometry(st.radius * 0.78, 24, 24);
         const haloMat = new THREE.MeshBasicMaterial({
           color,
           transparent: true,
-          opacity: st.id === 'atonement' || st.id === 'celestial' ? 0.22 : 0.12,
+          opacity: st.id === 'atonement' || st.id === 'celestial' ? 0.16 : 0.08,
           depthWrite: false
         });
         const halo = new THREE.Mesh(haloGeo, haloMat);
         group.add(halo);
       }
 
-      // Detalles simbólicos específicos por estación
+      // Detalles simbólicos y arquitectura 3D específica por estación
       this.addStationSymbolism(group, st, color);
+
+      group.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.userData.station = st;
+          this.clickableMeshes.push(obj);
+        }
+      });
 
       this.macroGroup.add(group);
       this.stationMeshes.set(st.id, group);
@@ -254,88 +261,304 @@ export class PlanScene {
   }
 
   addStationSymbolism(group, st, color) {
-    if (st.id === 'atonement') {
-      // Pilar vertical y horizontal luminoso (cruz estilizada de luz)
-      const vBar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.14, 6.2, 16),
-        new THREE.MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.9 })
-      );
-      const hBar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.12, 3.8, 16),
-        new THREE.MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.9 })
-      );
-      hBar.rotation.z = Math.PI / 2;
-      hBar.position.y = 0.8;
-      group.add(vBar, hBar);
+    const r = st.radius;
+    const marbleMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      emissive: '#fff3b0',
+      emissiveIntensity: 0.18,
+      roughness: 0.3,
+      metalness: 0.15
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#ffd97d',
+      emissive: '#ffb703',
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+      metalness: 0.65
+    });
 
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(st.radius * 1.15, 0.06, 12, 64),
-        new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.7 })
+    if (st.id === 'premortal') {
+      // Rotonda celestial con columnata, trono dorado y corona de luz
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.82, 0.45, 24), marbleMat);
+      base.position.y = -0.9;
+      group.add(base);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.8, 10), marbleMat);
+        col.position.set(Math.cos(a) * r * 0.58, 0.2, Math.sin(a) * r * 0.58);
+        group.add(col);
+      }
+      const canopy = new THREE.Mesh(new THREE.TorusGeometry(r * 0.58, 0.12, 10, 32), goldMat);
+      canopy.rotation.x = Math.PI / 2;
+      canopy.position.y = 1.15;
+      const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.75), goldMat);
+      throneSeat.position.set(0, -0.1, -0.2);
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.92, 0.06, 12, 48),
+        new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.75 })
       );
-      ring.rotation.x = Math.PI / 2.4;
-      group.add(ring);
-      group.userData.animRing = ring;
+      halo.rotation.x = Math.PI / 2.6;
+      group.add(canopy, throneSeat, halo);
+      group.userData.animRing = halo;
+    } else if (st.id === 'rebellion') {
+      // Espiral oscura quebrada con fragmentos carmesí en órbita
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: '#2b090c',
+        emissive: '#7f1d1d',
+        emissiveIntensity: 0.35,
+        roughness: 0.75,
+        metalness: 0.25
+      });
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, r * 1.4, 6), darkMat);
+      spire.rotation.x = 0.2;
+      group.add(spire);
+      const shardRing = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), darkMat);
+        shard.position.set(Math.cos(a) * r * 0.8, (i % 2 === 0 ? 0.35 : -0.35), Math.sin(a) * r * 0.8);
+        shardRing.add(shard);
+      }
+      group.add(shardRing);
+      group.userData.animRing = shardRing;
+    } else if (st.id === 'creation') {
+      // Planeta Tierra detallado con océano, continentes, casquetes y luna
+      const ocean = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 0.58, 28, 28),
+        new THREE.MeshStandardMaterial({ color: '#1d6fa5', emissive: '#0e4a73', emissiveIntensity: 0.25, roughness: 0.35 })
+      );
+      group.add(ocean);
+      const landMat = new THREE.MeshStandardMaterial({ color: '#4c956c', roughness: 0.7 });
+      [
+        [0.45, 0.25, 0.75, 0.55],
+        [-0.5, -0.15, 0.7, 0.48],
+        [0.1, -0.45, -0.75, 0.42],
+        [-0.2, 0.55, -0.65, 0.45]
+      ].forEach(([x, y, z, s]) => {
+        const cont = new THREE.Mesh(new THREE.DodecahedronGeometry(r * s * 0.52, 1), landMat);
+        cont.position.set(x * r * 0.62, y * r * 0.62, z * r * 0.62);
+        cont.scale.set(1.2, 0.9, 0.65);
+        cont.lookAt(0, 0, 0);
+        group.add(cont);
+      });
+      const orbit = new THREE.Group();
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 12, 12),
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0', emissive: '#cbd5e1', emissiveIntensity: 0.3 })
+      );
+      moon.position.set(r * 0.95, 0.25, 0);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.95, 0.035, 10, 48),
+        new THREE.MeshBasicMaterial({ color: '#90e0ef', transparent: true, opacity: 0.5 })
+      );
+      ring.rotation.x = Math.PI / 2.2;
+      orbit.add(moon, ring);
+      group.add(orbit);
+      group.userData.animRing = orbit;
+    } else if (st.id === 'fall') {
+      // Jardín de Edén en miniatura: colina verde, Árbol de la Ciencia y frutos
+      const mound = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 0.68, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: '#4f9d69', roughness: 0.85 })
+      );
+      mound.position.y = -0.6;
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.22, 1.35, 10),
+        new THREE.MeshStandardMaterial({ color: '#6f4e37', roughness: 0.9 })
+      );
+      trunk.position.y = 0.25;
+      const canopy = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.78, 1),
+        new THREE.MeshStandardMaterial({ color: '#2d6a4f', emissive: '#1b4332', emissiveIntensity: 0.2, roughness: 0.75 })
+      );
+      canopy.position.y = 1.05;
+      group.add(mound, trunk, canopy);
+      [[-0.38, 0.95, 0.55], [0.42, 1.05, 0.45], [0, 0.82, 0.68]].forEach(([fx, fy, fz]) => {
+        const fruit = new THREE.Mesh(
+          new THREE.SphereGeometry(0.13, 10, 10),
+          new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#f59e0b', emissiveIntensity: 0.45 })
+        );
+        fruit.position.set(fx, fy, fz);
+        group.add(fruit);
+      });
     } else if (st.id === 'veil') {
-      // Cortina/portal de anillo translúcido
+      // Portal luminoso con pilares laterales y cortina translúcida
+      [-0.95, 0.95].forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 2.5, 12), marbleMat);
+        pillar.position.set(0, 0, px);
+        group.add(pillar);
+      });
       const torus = new THREE.Mesh(
-        new THREE.TorusGeometry(2.6, 0.14, 16, 64),
-        new THREE.MeshBasicMaterial({ color: '#a8dadc', transparent: true, opacity: 0.65 })
+        new THREE.TorusGeometry(r * 0.78, 0.11, 14, 48),
+        new THREE.MeshBasicMaterial({ color: '#a8dadc', transparent: true, opacity: 0.75 })
       );
       torus.rotation.y = Math.PI / 2;
       const disc = new THREE.Mesh(
-        new THREE.CircleGeometry(2.5, 48),
+        new THREE.CircleGeometry(r * 0.74, 40),
         new THREE.MeshBasicMaterial({
-          color: '#a8dadc',
+          color: '#e0fbfc',
           transparent: true,
-          opacity: 0.2,
+          opacity: 0.28,
           side: THREE.DoubleSide,
           depthWrite: false
         })
       );
       disc.rotation.y = Math.PI / 2;
       group.add(torus, disc);
+    } else if (st.id === 'mortal') {
+      // Plaza terrenal con Templo blanco y pináculo dorado
+      const plaza = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.72, r * 0.78, 0.36, 24),
+        new THREE.MeshStandardMaterial({ color: '#3b8ea5', roughness: 0.65 })
+      );
+      plaza.position.y = -0.85;
+      const templeBody = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.05, 1.25), marbleMat);
+      templeBody.position.y = -0.15;
+      const upperTier = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.85), marbleMat);
+      upperTier.position.y = 0.68;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.45, 4), marbleMat);
+      spire.position.y = 1.65;
+      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), goldMat);
+      finial.position.y = 2.48;
+      group.add(plaza, templeBody, upperTier, spire, finial);
+    } else if (st.id === 'atonement') {
+      // Colina + Cruz de Luz radiante + anillo de gloria
+      const hill = new THREE.Mesh(
+        new THREE.ConeGeometry(r * 0.58, 1.1, 14),
+        new THREE.MeshStandardMaterial({ color: '#4a5d3f', roughness: 0.9 })
+      );
+      hill.position.y = -1.2;
+      const vBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 4.4, 16),
+        new THREE.MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.95 })
+      );
+      vBar.position.y = 0.4;
+      const hBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.13, 0.13, 2.8, 16),
+        new THREE.MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.95 })
+      );
+      hBar.rotation.z = Math.PI / 2;
+      hBar.position.y = 1.15;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.92, 0.06, 12, 48),
+        new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.72 })
+      );
+      ring.rotation.x = Math.PI / 2.4;
+      group.add(hill, vBar, hBar, ring);
+      group.userData.animRing = ring;
+    } else if (st.id === 'spirit-paradise') {
+      // Jardín paradisíaco con pabellón blanco y árboles
+      const island = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.72, r * 0.52, 0.45, 20),
+        new THREE.MeshStandardMaterial({ color: '#52b788', roughness: 0.75 })
+      );
+      island.position.y = -0.55;
+      const gazebo = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.7, 0.15, 16), marbleMat);
+      gazebo.position.y = 0.75;
+      group.add(island, gazebo);
+      [-0.45, 0.45].forEach((px) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.1, 8), marbleMat);
+        col.position.set(px, 0.15, 0);
+        const treeTop = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.95, 8),
+          new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.8 })
+        );
+        treeTop.position.set(px * 2.2, 0.25, 0.4);
+        group.add(col, treeTop);
+      });
+    } else if (st.id === 'spirit-prison') {
+      // Peña oscura con rejas de piedra y haz de esperanza
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#495057', roughness: 0.92 });
+      const rockBase = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.62, 0), rockMat);
+      rockBase.scale.set(1.15, 0.7, 1.0);
+      rockBase.position.y = -0.45;
+      group.add(rockBase);
+      for (let i = -2; i <= 2; i++) {
+        const bar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, 1.35, 8),
+          new THREE.MeshStandardMaterial({ color: '#343a40', metalness: 0.6, roughness: 0.4 })
+        );
+        bar.position.set(i * 0.24, 0.35, 0.35);
+        group.add(bar);
+      }
+    } else if (st.id === 'resurrection') {
+      // Sepulcro abierto de mármol + dos anillos entrelazados (cuerpo y espíritu)
+      const tombArch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 12, 24, Math.PI), marbleMat);
+      tombArch.position.y = -0.35;
+      const r1 = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.72, 0.06, 12, 40),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 })
+      );
+      const r2 = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.72, 0.06, 12, 40),
+        new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.85 })
+      );
+      r1.rotation.x = Math.PI / 3;
+      r2.rotation.y = Math.PI / 3;
+      group.add(tombArch, r1, r2);
+      group.userData.animRing = r1;
     } else if (st.id === 'celestial') {
-      // Tres anillos concéntricos representando los 3 grados del Reino Celestial (D. y C. 131)
+      // Ciudadela de cristal y oro + 3 anillos concéntricos (3 grados de gloria)
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.5, 6), goldMat);
+      spire.position.y = 0.2;
+      group.add(spire);
       for (let i = 0; i < 3; i++) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(st.radius * (0.85 + i * 0.28), 0.05, 12, 64),
-          new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.75 - i * 0.15 })
+          new THREE.TorusGeometry(r * (0.76 + i * 0.22), 0.055, 12, 48),
+          new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.8 - i * 0.15 })
         );
         ring.rotation.x = Math.PI / 3 + i * 0.4;
         ring.rotation.y = i * 0.5;
         group.add(ring);
         if (i === 0) group.userData.animRing = ring;
       }
-    } else if (st.id === 'resurrection') {
-      // Dos anillos entrelazados (cuerpo y espíritu reunidos inseparablemente)
-      const r1 = new THREE.Mesh(
-        new THREE.TorusGeometry(2.1, 0.06, 12, 48),
-        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 })
+    } else if (st.id === 'terrestrial') {
+      // Pabellón plateado-zafiro + emblema de la Luna luminosa
+      const pavBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.55, r * 0.65, 0.35, 16),
+        new THREE.MeshStandardMaterial({ color: '#818cf8', emissive: '#4f46e5', emissiveIntensity: 0.25, roughness: 0.35 })
       );
-      const r2 = new THREE.Mesh(
-        new THREE.TorusGeometry(2.1, 0.06, 12, 48),
-        new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.8 })
+      pavBase.position.y = -0.6;
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.68, 20, 20),
+        new THREE.MeshStandardMaterial({ color: '#e0e7ff', emissive: '#a5b4fc', emissiveIntensity: 0.55, roughness: 0.25 })
       );
-      r1.rotation.x = Math.PI / 3;
-      r2.rotation.y = Math.PI / 3;
-      group.add(r1, r2);
-      group.userData.animRing = r1;
-    } else if (st.id === 'creation') {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(st.radius * 0.95, 0.04, 12, 64),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 })
+      moon.position.y = 0.35;
+      const moonRing = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.72, 0.04, 10, 40),
+        new THREE.MeshBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.65 })
       );
-      ring.rotation.x = Math.PI / 2.2;
-      group.add(ring);
-      group.userData.animRing = ring;
-    } else if (st.id === 'mortal') {
-      // Pequeño hito de templo/convenio orbitando la vida terrenal
-      const spire = new THREE.Mesh(
-        new THREE.ConeGeometry(0.45, 1.3, 4),
-        new THREE.MeshStandardMaterial({ color: '#fff8e7', emissive: '#ffd97d', emissiveIntensity: 0.35 })
+      moonRing.rotation.x = Math.PI / 2.3;
+      group.add(pavBase, moon, moonRing);
+      group.userData.animRing = moonRing;
+    } else if (st.id === 'telestial') {
+      // Pedestal amatista + constelación de estrellas 3D brillantes
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.48, r * 0.62, 0.35, 12),
+        new THREE.MeshStandardMaterial({ color: '#7e22ce', emissive: '#581c87', emissiveIntensity: 0.3, roughness: 0.45 })
       );
-      spire.position.set(0, st.radius * 0.65, 0);
-      group.add(spire);
+      base.position.y = -0.65;
+      group.add(base);
+      const starRing = new THREE.Group();
+      const starMat = new THREE.MeshStandardMaterial({ color: '#f3e8ff', emissive: '#d8b4fe', emissiveIntensity: 0.8 });
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), starMat);
+        star.position.set(Math.cos(a) * r * 0.62, (i % 2 === 0 ? 0.3 : -0.1), Math.sin(a) * r * 0.62);
+        starRing.add(star);
+      }
+      group.add(starRing);
+      group.userData.animRing = starRing;
+    } else if (st.id === 'outer-darkness') {
+      // Cráter oscuro abismal de obsidiana
+      const voidMat = new THREE.MeshStandardMaterial({ color: '#0b0c14', roughness: 0.98, metalness: 0.1 });
+      const crater = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.56, 0), voidMat);
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.72, 0.06, 8, 24),
+        new THREE.MeshBasicMaterial({ color: '#3b3d54', transparent: true, opacity: 0.45 })
+      );
+      rim.rotation.x = Math.PI / 2.2;
+      group.add(crater, rim);
     }
   }
 
@@ -385,13 +608,13 @@ export class PlanScene {
 
     // Muerte física hacia Paraíso y Prisión
     this.createCurveTube(
-      [this.getPos('mortal'), new THREE.Vector3(6, 1.5, -1), this.getPos('spirit-paradise'), this.getPos('resurrection')],
+      [this.getPos('mortal'), new THREE.Vector3(12, 2.5, -1), this.getPos('spirit-paradise'), this.getPos('resurrection')],
       '#80ed99',
       0.05,
       0.3
     );
     this.createCurveTube(
-      [this.getPos('mortal'), new THREE.Vector3(6, -2.5, 1), this.getPos('spirit-prison'), this.getPos('resurrection')],
+      [this.getPos('mortal'), new THREE.Vector3(12, -4.5, 1), this.getPos('spirit-prison'), this.getPos('resurrection')],
       '#6c757d',
       0.05,
       0.28
@@ -677,13 +900,21 @@ export class PlanScene {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     const tempV = new THREE.Vector3();
+    const visible = [];
 
     for (const [id, item] of this.labels.entries()) {
       const group = this.stationMeshes.get(id);
       if (!group) continue;
 
+      const side = item.station.labelSide || 'top';
       tempV.copy(group.position);
-      tempV.y += item.station.radius * 0.72 + 0.6;
+      if (side === 'bottom') {
+        tempV.y -= item.station.radius * 0.72 + 0.85;
+      } else if (side === 'right') {
+        tempV.x += item.station.radius * 0.95 + 1.0;
+      } else {
+        tempV.y += item.station.radius * 0.78 + 0.85;
+      }
       tempV.project(this.camera);
 
       if (tempV.z > 1) {
@@ -692,10 +923,32 @@ export class PlanScene {
       } else {
         const x = (tempV.x * 0.5 + 0.5) * w;
         const y = (-tempV.y * 0.5 + 0.5) * h;
-        item.el.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
-        item.el.style.opacity = '1';
-        item.el.style.pointerEvents = 'auto';
+        const anchor =
+          side === 'bottom'
+            ? 'translate(-50%, 0%)'
+            : side === 'right'
+            ? 'translate(0%, -50%)'
+            : 'translate(-50%, -100%)';
+        visible.push({ el: item.el, x, y, anchor });
       }
+    }
+
+    // Evitar superposición vertical entre etiquetas cercanas en pantalla
+    visible.sort((a, b) => a.y - b.y);
+    for (let i = 0; i < visible.length; i++) {
+      for (let j = 0; j < i; j++) {
+        const dx = Math.abs(visible[i].x - visible[j].x);
+        const dy = visible[i].y - visible[j].y;
+        if (dx < 145 && dy < 28) {
+          visible[i].y = visible[j].y + 28;
+        }
+      }
+    }
+
+    for (const v of visible) {
+      v.el.style.transform = `${v.anchor} translate(${v.x}px, ${v.y}px)`;
+      v.el.style.opacity = '1';
+      v.el.style.pointerEvents = 'auto';
     }
   }
 

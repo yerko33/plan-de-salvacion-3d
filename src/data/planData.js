@@ -13,9 +13,10 @@ export const STATIONS = [
     subtitle: 'Nuestro hogar celestial y el Concilio en los Cielos',
     category: 'Origen Eterno',
     color: '#ffd97d',
-    pos: [-42, 6, 0],
-    camPos: [-42, 12, 18],
-    lookAt: [-42, 6, 0],
+    pos: [-56, 8, 0],
+    camPos: [-56, 14, 18],
+    lookAt: [-56, 8, 0],
+    labelSide: 'top',
     radius: 3.4,
     summary:
       'Antes de nacer en la tierra vivíamos como hijos e hijas espirituales en la presencia de nuestro Padre Celestial. En el Concilio en los Cielos, Dios presentó Su plan de felicidad para que obtuviéramos un cuerpo físico, fuéramos probados y llegáramos a ser como Él. Jesucristo (Jehová) fue escogido como nuestro Salvador para cumplir la voluntad del Padre y preservar nuestro albedrío.',
@@ -47,10 +48,11 @@ export const STATIONS = [
     subtitle: 'La guerra en los cielos y el rechazo del albedrío',
     category: 'Desvío del Plan',
     color: '#9e3a3a',
-    pos: [-40, -7, 6],
-    camPos: [-36, -4, 17],
-    lookAt: [-40, -7, 6],
-    radius: 1.8,
+    pos: [-56, -11, 3],
+    camPos: [-52, -7, 17],
+    lookAt: [-56, -11, 3],
+    labelSide: 'bottom',
+    radius: 2.0,
     summary:
       'Lucifer se rebeló contra el plan del Padre Celestial, pretendiendo destruir el albedrío del hombre y exigir la gloria de Dios para sí mismo. Una tercera parte de las huestes del cielo lo siguió y fueron expulsados, perdiendo para siempre el privilegio de obtener un cuerpo físico.',
     keyPoints: [
@@ -75,9 +77,10 @@ export const STATIONS = [
     subtitle: 'La tierra preparada como morada y escuela temporal',
     category: 'Preparación',
     color: '#4ea8de',
-    pos: [-28, 4, 0],
-    camPos: [-28, 10, 16],
-    lookAt: [-28, 4, 0],
+    pos: [-39, 6, -2],
+    camPos: [-39, 12, 16],
+    lookAt: [-39, 6, -2],
+    labelSide: 'top',
     radius: 2.6,
     summary:
       'Bajo la dirección del Padre Celestial, Jesucristo creó los cielos y la tierra. Todo fue organizado con amor para proveer un hogar físico donde los hijos espirituales de Dios pudieran nacer, aprender por experiencia y demostrar su fidelidad.',
@@ -104,10 +107,11 @@ export const STATIONS = [
     subtitle: 'El paso necesario hacia la mortalidad y el albedrío',
     category: 'Transición Mortal',
     color: '#72b068',
-    pos: [-20, 1.5, 3],
-    camPos: [-19, 7, 15],
-    lookAt: [-20, 1.5, 3],
-    radius: 2.0,
+    pos: [-26, -3, 3],
+    camPos: [-25, 3, 15],
+    lookAt: [-26, -3, 3],
+    labelSide: 'bottom',
+    radius: 2.2,
     summary:
       'En el Jardín de Edén, Adán y Eva vivían en un estado de inocencia sin conocer el gozo ni la tristeza ni poder tener hijos. Al participar del fruto prohibido, dieron un paso necesario y providencial que dio inicio a la mortalidad. La Caída introdujo la muerte física y la muerte espiritual, pero abrió la puerta a la posteridad y al progreso eterno.',
     keyPoints: [
@@ -138,10 +142,11 @@ export const STATIONS = [
     subtitle: 'El nacimiento mortal y la prueba de la fe',
     category: 'Umbral',
     color: '#a8dadc',
-    pos: [-13, 0, 0],
-    camPos: [-13, 5, 14],
-    lookAt: [-13, 0, 0],
-    radius: 2.2,
+    pos: [-13, 5, -1],
+    camPos: [-13, 10, 14],
+    lookAt: [-13, 5, -1],
+    labelSide: 'top',
+    radius: 2.3,
     summary:
       'Al nacer en la tierra, un velo cubre nuestra memoria de la vida preterrenal. Este olvido es parte esencial del plan para que caminemos por la fe y ejerzamos nuestro albedrío con autenticidad, aprendiendo a discernir la voz del Espíritu Santo.',
     keyPoints: [
@@ -166,9 +171,10 @@ export const STATIONS = [
     subtitle: 'Albedrío, oposición y la Doctrina de Cristo',
     category: 'Estado Probatorio',
     color: '#48cae4',
-    pos: [-3, 0, 0],
-    camPos: [-3, 7, 17],
-    lookAt: [-3, 0, 0],
+    pos: [0, -2, 2],
+    camPos: [0, 5, 17],
+    lookAt: [0, -2, 2],
+    labelSide: 'bottom',
     radius: 3.2,
     summary:
       'La vida mortal es una etapa de aprendizaje, pruebas, alegría y oposición. Aquí recibimos un cuerpo físico, formamos familias y somos invitados a seguir la Doctrina de Cristo: tener fe en Él, arrepentirnos, ser bautizados por inmersión, recibir el don del Espíritu Santo, perseverar hasta el fin y hacer convenios sagrados en el templo.',
@@ -199,9 +205,10 @@ export const STATIONS = [
     subtitle: 'El eje central que vence la muerte física y espiritual',
     category: 'Centro del Plan',
     color: '#fff3b0',
-    pos: [5, 7.5, 0],
-    camPos: [5, 11, 18],
-    lookAt: [5, 6.5, 0],
+    pos: [13, 11, -2],
+    camPos: [13, 14.5, 18],
+    lookAt: [13, 10, -2],
+    labelSide: 'top',
     radius: 3.6,
     summary:
       'La Expiación de Jesucristo —Su sufrimiento en Getsemaní, Su muerte en la cruz y Su gloriosa resurrección— es el corazón mismo del Plan de Salvación. Ningún ser humano podría vencer por sí solo la muerte ni el pecado. Cristo pagó el precio infinito para darnos resurrección universal y perdón mediante el arrepentimiento.',
@@ -232,10 +239,11 @@ export const STATIONS = [
     subtitle: 'Mundo de los espíritus: reposo de los justos y obra misional',
     category: 'Estado Intermedio',
     color: '#80ed99',
-    pos: [14, 3.5, -2.5],
-    camPos: [14, 8, 13],
-    lookAt: [14, 2, 0],
-    radius: 2.3,
+    pos: [25, 5, -3],
+    camPos: [25, 9.5, 13],
+    lookAt: [25, 4, -3],
+    labelSide: 'top',
+    radius: 2.4,
     summary:
       'Al morir físicamente, el espíritu se separa temporalmente del cuerpo y entra al mundo de los espíritus. Quienes fueron fieles y guardaron sus convenios entran al Paraíso espiritual: un estado de descanso, paz y gozo, libre de penas y aflicciones, donde además se organiza la predicación del Evangelio a los espíritus en prisión.',
     keyPoints: [
@@ -265,10 +273,11 @@ export const STATIONS = [
     subtitle: 'Oportunidad de aprendizaje y redención por obra vicaria',
     category: 'Estado Intermedio',
     color: '#6c757d',
-    pos: [14, -3.5, 2.5],
-    camPos: [14, 0, 14],
-    lookAt: [14, -2, 0],
-    radius: 2.1,
+    pos: [25, -8, 3],
+    camPos: [25, -4, 14],
+    lookAt: [25, -7, 3],
+    labelSide: 'bottom',
+    radius: 2.2,
     summary:
       'Quienes murieron sin el conocimiento del Evangelio o sin haberse arrepentido van a un estado de espera llamado prisión espiritual. Gracias a la misericordia de Dios, allí se les predica el Evangelio de Jesucristo para que puedan aceptarlo, arrepentirse y recibir las ordenanzas salvadoras efectuadas vicariamente por ellos en los templos.',
     keyPoints: [
@@ -293,9 +302,10 @@ export const STATIONS = [
     subtitle: 'Reunión inseparable de cuerpo y espíritu ante el Juez Justo',
     category: 'Redención Universal',
     color: '#f8f9fa',
-    pos: [24, 0, 0],
-    camPos: [24, 6, 16],
-    lookAt: [24, 0, 0],
+    pos: [38, 0, 0],
+    camPos: [38, 6, 16],
+    lookAt: [38, 0, 0],
+    labelSide: 'top',
     radius: 2.7,
     summary:
       'Gracias a la victoria de Jesucristo sobre la muerte, todo ser humano que haya vivido en la tierra resucitará: su espíritu se reunirá para siempre con un cuerpo físico perfeccionado, inmortal y de carne y hueso. Luego compareceremos en el Juicio Final ante Jesucristo, donde seremos juzgados según nuestras obras, los deseos del corazón y los convenios.',
@@ -325,9 +335,10 @@ export const STATIONS = [
     subtitle: 'Gloria del Sol — Presencia del Padre, del Hijo y familias eternas',
     category: 'Grado Supremo de Gloria',
     color: '#ffe066',
-    pos: [37, 8, 0],
-    camPos: [37, 11, 16],
-    lookAt: [37, 8, 0],
+    pos: [54, 12, -2],
+    camPos: [54, 15, 16],
+    lookAt: [54, 12, -2],
+    labelSide: 'top',
     radius: 3.3,
     summary:
       'Es el grado más alto de gloria, comparado con el fulgor del sol. Quienes heredan este reino recibieron el testimonio de Jesús, fueron valientes en Su causa, se bautizaron, recibieron el Espíritu Santo y perseveraron en la fe. Dentro del Reino Celestial existen tres grados (D. y C. 131); el más alto es la Exaltación o Vida Eterna, reservada para quienes entran en el nuevo y sempiterno convenio del matrimonio en el templo y viven eternamente como familias en la presencia de Dios.',
@@ -358,9 +369,10 @@ export const STATIONS = [
     subtitle: 'Gloria de la Luna — Personas honorables visitadas por el Hijo',
     category: 'Grado de Gloria',
     color: '#a5b4fc',
-    pos: [37, 0.5, 2],
-    camPos: [37, 3, 15],
-    lookAt: [37, 0.5, 2],
+    pos: [58, 2.5, 2],
+    camPos: [58, 5, 15],
+    lookAt: [58, 2.5, 2],
+    labelSide: 'right',
     radius: 2.3,
     summary:
       'Su gloria se compara con la de la luna. Será heredado por personas honorables de la tierra que fueron cegadas por las artimañas de los hombres, por quienes rechazaron el Evangelio en la mortalidad pero lo aceptaron después en el mundo de los espíritus, y por aquellos que recibieron el testimonio de Jesús pero no fueron valientes en Su causa.',
@@ -386,10 +398,11 @@ export const STATIONS = [
     subtitle: 'Gloria de las Estrellas — Redimidos tras el Milenio',
     category: 'Grado de Gloria',
     color: '#9d75cb',
-    pos: [37, -6.5, 3],
-    camPos: [37, -4, 15],
-    lookAt: [37, -6.5, 3],
-    radius: 1.9,
+    pos: [54, -6.5, 3],
+    camPos: [54, -4, 15],
+    lookAt: [54, -6.5, 3],
+    labelSide: 'right',
+    radius: 2.0,
     summary:
       'Su gloria se compara con la de las estrellas. Es para quienes no recibieron el Evangelio ni el testimonio de Jesús ni en la tierra ni en el mundo de los espíritus, y llevaron vidas inicuas. Tras sufrir por sus pecados y ser redimidos al fin del Milenio, heredan una gloria que aún sobrepasa el entendimiento humano, ministrada por el Espíritu Santo.',
     keyPoints: [
@@ -414,10 +427,11 @@ export const STATIONS = [
     subtitle: 'Fuera de los reinos de gloria — Hijos de perdición',
     category: 'Sin Gloria',
     color: '#2b2d42',
-    pos: [36, -13.5, -3],
-    camPos: [34, -11, 13],
-    lookAt: [36, -13.5, -3],
-    radius: 1.6,
+    pos: [48, -15, -2],
+    camPos: [46, -12, 13],
+    lookAt: [48, -15, -2],
+    labelSide: 'bottom',
+    radius: 1.8,
     summary:
       'Es la única condición final completamente fuera de los tres reinos de gloria. Está reservada exclusivamente para Satanás, sus ángeles y los «hijos de perdición»: aquellos pocos que recibieron un conocimiento perfecto del poder de Dios por el Espíritu Santo y luego lo negaron abierta y maliciosamente, sin arrepentimiento posible.',
     keyPoints: [
@@ -452,15 +466,15 @@ export const TOUR_SEQUENCE = [
 
 export const CAMERA_PRESETS = {
   overview: {
-    pos: [0, 14, 64],
-    lookAt: [0, 0, 0]
+    pos: [2, 12, 88],
+    lookAt: [2, 0, 0]
   },
   exaltation: {
-    pos: [12, 10, 44],
-    lookAt: [10, 3, 0]
+    pos: [18, 10, 46],
+    lookAt: [16, 3, 0]
   },
   kingdoms: {
-    pos: [34, 1, 27],
-    lookAt: [37, -1, 0]
+    pos: [50, 0, 32],
+    lookAt: [52, -1, 0]
   }
 };
