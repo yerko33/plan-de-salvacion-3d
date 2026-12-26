@@ -1814,100 +1814,282 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'spirit-paradise': {
-      // Paraíso Espiritual con jardín de mármol marfil y esmeralda de Blender
+      // Paraíso Espiritual:
+      // Vista 0 (por defecto): Jardín vivo con fuente, árboles orgánicos, flores, bancos y varios espíritus felices conversando.
+      // Vista 1 (al dar clic en un personaje): Escenario tipo Vida Preterrenal con Dios (izq) + Visión de la vida terrenal (der) + Letrero "Paraíso Espiritual" para volver.
       loadStageGLB('models/stage_spirit-paradise.glb', root);
 
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.6;
-        const tree = createDetailedTree({ foliageColor: '#74c69d', scale: 1.15 });
-        tree.position.set(Math.cos(a) * 10, 0, Math.sin(a) * 10);
-        root.add(tree);
+      // --- VISTA 0: JARDÍN DEL PARAÍSO ESPIRITUAL ---
+      const gardenGroup = new THREE.Group();
+      root.add(gardenGroup);
+
+      // Fuente cristalina central
+      const fountainPool = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.3, 2.5, 0.28, 32),
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#cbd5e1'), roughness: 0.22 })
+      );
+      fountainPool.position.set(0, 0.14, -1.2);
+      const fountainWater = new THREE.Mesh(
+        new THREE.CircleGeometry(2.15, 32),
+        new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#0284c7', emissiveIntensity: 0.3, roughness: 0.08 })
+      );
+      fountainWater.rotation.x = -Math.PI / 2;
+      fountainWater.position.set(0, 0.29, -1.2);
+      const fountainPillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.38, 1.35, 16),
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.2 })
+      );
+      fountainPillar.position.set(0, 0.72, -1.2);
+      const fountainBasin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.4, 0.22, 24),
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.2 })
+      );
+      fountainBasin.position.set(0, 1.35, -1.2);
+      gardenGroup.add(fountainPool, fountainWater, fountainPillar, fountainBasin);
+
+      // Árboles orgánicos alrededor del jardín
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.3;
+        const rad = 9.5 + (i % 2) * 2.2;
+        const tree = createOrganicTree({
+          foliageColor: i % 2 === 0 ? '#52b788' : '#74c69d',
+          fruitColor: i % 3 === 0 ? '#fff3b0' : null,
+          scale: 1.05 + (i % 2) * 0.2
+        });
+        tree.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+        gardenGroup.add(tree);
       }
 
-      // Escena A: Personaje conversando frente a Dios
-      const sceneA = new THREE.Group();
+      // Bancos de mármol y flores del jardín
+      [-5.2, 5.2].forEach((bx) => {
+        const bench = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 0.42, 0.65),
+          new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.25 })
+        );
+        bench.position.set(bx, 0.21, 3.2);
+        bench.rotation.y = bx < 0 ? 0.4 : -0.4;
+        bench.castShadow = true;
+        gardenGroup.add(bench);
+      });
+
+      const paradiseFlowers = ['#fff3b0', '#fde4cf', '#a7f3d0', '#fbcfe8'];
+      for (let i = 0; i < 24; i++) {
+        const fl = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 8, 8),
+          new THREE.MeshStandardMaterial({
+            color: paradiseFlowers[i % paradiseFlowers.length],
+            emissive: paradiseFlowers[i % paradiseFlowers.length],
+            emissiveIntensity: 0.25
+          })
+        );
+        const fa = (i / 24) * Math.PI * 2;
+        const fr = 4.2 + (i % 4) * 1.9;
+        fl.position.set(Math.cos(fa) * fr, 0.1, Math.sin(fa) * fr);
+        gardenGroup.add(fl);
+      }
+
+      // Grupos de personas felices conversando unas con otras (clicables para ir a la vista con Dios)
+      const gardenTalkers = [];
+      const convGroups = [
+        [
+          { x: -3.4, z: 0.6, lookX: -2.4, lookZ: 0.6, gender: 'male', hair: '#3b281c', robe: '#f8fafc' },
+          { x: -2.4, z: 0.6, lookX: -3.4, lookZ: 0.6, gender: 'female', hair: '#5c3d2e', robe: '#ecfdf5' }
+        ],
+        [
+          { x: 2.5, z: 0.4, lookX: 3.5, lookZ: 0.8, gender: 'female', hair: '#4a3525', robe: '#f8fafc' },
+          { x: 3.5, z: 0.8, lookX: 2.5, lookZ: 0.4, gender: 'male', hair: '#2c1e16', robe: '#eff6ff' },
+          { x: 2.9, z: 1.5, lookX: 3.0, lookZ: 0.6, gender: 'female', hair: '#8d6e4c', robe: '#fefce8' }
+        ],
+        [
+          { x: -1.4, z: 3.5, lookX: -0.3, lookZ: 3.6, gender: 'male', hair: '#4a3525', robe: '#f8fafc' },
+          { x: -0.3, z: 3.6, lookX: -1.4, lookZ: 3.5, gender: 'male', hair: '#6b4c35', robe: '#f1f5f9' }
+        ],
+        [
+          { x: 0.4, z: -4.2, lookX: 1.4, lookZ: -4.0, gender: 'female', hair: '#3b281c', robe: '#ecfdf5' },
+          { x: 1.4, z: -4.0, lookX: 0.4, lookZ: -4.2, gender: 'male', hair: '#5c3d2e', robe: '#f8fafc' }
+        ]
+      ];
+
+      convGroups.flat().forEach((cfg, idx) => {
+        const fig = createRealisticCharacter({
+          archetype: cfg.gender === 'female' ? 'female' : 'male',
+          robeColor: cfg.robe,
+          skinColor: idx % 2 === 0 ? '#eab696' : '#f1c29b',
+          hairColor: cfg.hair,
+          emissive: '#a7f3d0',
+          emissiveIntensity: 0.08,
+          scale: cfg.gender === 'female' ? 0.94 : 0.98,
+          gender: cfg.gender,
+          hasLongHair: cfg.gender === 'female',
+          isSpirit: true
+        });
+        fig.group.position.set(cfg.x, 0, cfg.z);
+        fig.group.lookAt(cfg.lookX, 0, cfg.lookZ);
+        fig.group.traverse((obj) => {
+          if (obj.isMesh) {
+            interactiveObjects.push({ mesh: obj, action: () => setSubStep(1) });
+          }
+        });
+        gardenGroup.add(fig.group);
+        gardenTalkers.push(fig);
+      });
+
+      // --- VISTA 1: CONVERSACIÓN CON DIOS (IZQ, TIPO VIDA PRETERRENAL) + VISIÓN DE VIDA TERRENAL (DER) + LETRERO ---
+      const presenceGroup = new THREE.Group();
+      presenceGroup.visible = false;
+      root.add(presenceGroup);
+
+      // Lado izquierdo: Santuario celestial tipo Vida Preterrenal con Dios en el trono y el personaje conversando
+      const premortalHall = new THREE.Group();
+      premortalHall.position.set(-4.5, 0.02, -0.5);
+      loadStageGLB('models/stage_premortal.glb', premortalHall, (clone) => {
+        clone.scale.setScalar(0.36);
+      });
+      presenceGroup.add(premortalHall);
+
       const godFig = createRealisticCharacter({
+        archetype: 'father',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#fff3b0',
-        emissiveIntensity: 1.0,
-        scale: 1.3,
+        emissiveIntensity: 0.25,
+        scale: 1.05,
         hasBeard: true,
+        hasLongHair: true,
         isSpirit: true
       });
-      godFig.group.position.set(0, 0, -2.5);
-      const soulA = createRealisticCharacter({
-        robeColor: '#ffffff',
-        emissive: '#95d5b2',
-        emissiveIntensity: 0.45,
-        scale: 1.05,
-        isSpirit: true
-      });
-      soulA.group.position.set(0, 0, 1.5);
-      soulA.group.lookAt(0, 1.2, -2.5);
-      // Hacer clickable al personaje
-      soulA.group.traverse((obj) => {
-        if (obj.isMesh) interactiveObjects.push({ mesh: obj, action: () => setSubStep(1) });
-      });
-      sceneA.add(godFig.group, soulA.group, createLightShaft(0, 5, -2.5, 1.5, 3.8, 10, '#fff3b0', 0.15));
-      root.add(sceneA);
+      poseSit(godFig);
+      godFig.group.position.set(-4.5, 0.36, -2.42);
 
-      // Escena B: Personaje viendo su vida en la tierra en una esfera luminosa de recuerdos
-      const sceneB = new THREE.Group();
-      const soulB = createRealisticCharacter({
+      const soulWithGod = createRealisticCharacter({
+        archetype: 'male',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         emissive: '#95d5b2',
-        emissiveIntensity: 0.45,
-        scale: 1.05,
+        emissiveIntensity: 0.14,
+        scale: 0.95,
         isSpirit: true
       });
-      soulB.group.position.set(-2.2, 0, 1.2);
-      soulB.group.lookAt(1.5, 2.2, -1);
-      soulB.group.traverse((obj) => {
-        if (obj.isMesh) interactiveObjects.push({ mesh: obj, action: () => setSubStep(0) });
-      });
+      soulWithGod.group.position.set(-4.5, 0.02, 0.3);
+      soulWithGod.group.lookAt(-4.5, 0.02, -2.42);
+      presenceGroup.add(
+        godFig.group,
+        soulWithGod.group,
+        createLightShaft(-4.5, 4.5, -2.42, 1.2, 3.0, 9, '#fff3b0', 0.14)
+      );
 
-      const memoryOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(1.9, 40, 40),
-        new THREE.MeshStandardMaterial({
-          map: getEarthTexture(),
-          emissive: '#48cae4',
-          emissiveIntensity: 0.28,
-          roughness: 0.25,
-          transparent: true,
-          opacity: 0.92
-        })
+      // Lado derecho: Personaje viendo su vida pasada en la vida terrenal (Diorama vivo en marco dorado)
+      const lifeReviewGroup = new THREE.Group();
+      lifeReviewGroup.position.set(4.8, 0, -0.2);
+      presenceGroup.add(lifeReviewGroup);
+
+      const soulReview = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8fafc',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
+        emissive: '#95d5b2',
+        emissiveIntensity: 0.12,
+        scale: 0.98,
+        isSpirit: true
+      });
+      soulReview.group.position.set(-1.3, 0, 2.0);
+      soulReview.group.lookAt(0.8, 0, -0.6);
+      soulReview.head.rotation.x = -0.15;
+      lifeReviewGroup.add(soulReview.group);
+
+      // Espejo / Portal dorado de recuerdos terrenales
+      const frameRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.05, 0.09, 14, 48),
+        new THREE.MeshStandardMaterial({ color: '#ffd97d', emissive: '#ffb703', emissiveIntensity: 0.25, metalness: 0.8, roughness: 0.25 })
       );
-      memoryOrb.position.set(1.5, 2.2, -1);
-      const miniEarth = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(1.95, 1),
-        new THREE.MeshStandardMaterial({ color: '#52b788', wireframe: true, transparent: true, opacity: 0.5 })
+      frameRing.position.set(0.8, 2.25, -0.6);
+      const memoryBackdrop = new THREE.Mesh(
+        new THREE.CircleGeometry(1.98, 40),
+        new THREE.MeshStandardMaterial({ color: '#0f2942', emissive: '#1e3a5f', emissiveIntensity: 0.35, side: THREE.DoubleSide })
       );
-      miniEarth.position.copy(memoryOrb.position);
-      sceneB.add(soulB.group, memoryOrb, miniEarth);
-      sceneB.visible = false;
-      root.add(sceneB);
+      memoryBackdrop.position.set(0.8, 2.25, -0.64);
+      lifeReviewGroup.add(frameRing, memoryBackdrop);
+
+      // Diorama de su vida pasada sobre una base verde dentro del portal
+      const memGround = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.45, 1.5, 0.16, 28),
+        new THREE.MeshStandardMaterial({ color: '#40916c', roughness: 0.85 })
+      );
+      memGround.position.set(0.8, 1.35, -0.45);
+      const memHouse = createHouse({ ornate: false, scale: 0.38 });
+      memHouse.position.set(1.25, 1.43, -0.65);
+      const memTree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 0.35 });
+      memTree.position.set(0.15, 1.43, -0.7);
+      const memPath = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.04, 1.1),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1' })
+      );
+      memPath.position.set(0.8, 1.44, -0.1);
+      const memSelf = createRealisticCharacter({ archetype: 'male', robeColor: '#94a3b8', scale: 0.32 });
+      memSelf.group.position.set(0.65, 1.43, -0.05);
+      const memFamily = createRealisticCharacter({ archetype: 'female', robeColor: '#e2e8f0', scale: 0.30, gender: 'female', hasLongHair: true });
+      memFamily.group.position.set(0.95, 1.43, -0.05);
+      lifeReviewGroup.add(memGround, memHouse, memTree, memPath, memSelf.group, memFamily.group);
+
+      // Letrero 3D interactivo "← Paraíso Espiritual" para volver al jardín
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512;
+      signCanvas.height = 160;
+      const sCtx = signCanvas.getContext('2d');
+      sCtx.fillStyle = '#0f2e24';
+      sCtx.fillRect(0, 0, 512, 160);
+      sCtx.strokeStyle = '#ffd97d';
+      sCtx.lineWidth = 10;
+      sCtx.strokeRect(8, 8, 496, 144);
+      sCtx.fillStyle = '#fff8dc';
+      sCtx.font = 'bold 40px Georgia, serif';
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      sCtx.fillText('← PARAÍSO ESPIRITUAL', 256, 82);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.colorSpace = THREE.SRGBColorSpace;
+
+      const signPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 1.0, 12),
+        new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.7, roughness: 0.25 })
+      );
+      signPost.position.set(0, 0.5, 4.8);
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 0.88, 0.12),
+        new THREE.MeshStandardMaterial({ map: signTex, emissive: '#fff3b0', emissiveMap: signTex, emissiveIntensity: 0.25 })
+      );
+      signBoard.position.set(0, 1.25, 4.8);
+      interactiveObjects.push({ mesh: signBoard, action: () => setSubStep(0) });
+      interactiveObjects.push({ mesh: signPost, action: () => setSubStep(0) });
+      presenceGroup.add(signPost, signBoard);
 
       subSteps = [
         {
-          title: '1. Frente a Dios (Haz clic en el personaje)',
-          desc: 'El espíritu conversa con Dios en paz y descanso, comprendiendo Su amor y misericordia.'
+          title: '1. Paraíso Espiritual (Haz clic en un personaje)',
+          desc: 'Espíritus justos descansan en paz y alegría conversando en el jardín. Haz clic en cualquier persona para ver su encuentro con Dios.'
         },
         {
-          title: '2. Visión de la Vida Terrenal',
-          desc: 'En el Paraíso espiritual tendremos un conocimiento perfecto de lo que prometimos a Dios antes de venir a la tierra y de todo lo que hicimos y no hicimos en nuestra vida terrenal.'
+          title: '2. Frente a Dios y Visión de la Vida Terrenal',
+          desc: 'A la izquierda conversa con Dios en luz y paz; a la derecha observa con claridad su vida pasada en la tierra. Haz clic en el letrero "Paraíso Espiritual" para volver.'
         }
       ];
       setSubStep = (idx) => {
-        sceneA.visible = idx === 0;
-        sceneB.visible = idx === 1;
+        gardenGroup.visible = idx === 0;
+        presenceGroup.visible = idx === 1;
       };
 
       animatables.push((t) => {
-        godFig.rightArm.shoulder.rotation.x = -0.6 + Math.sin(t * 1.4) * 0.12;
-        soulA.head.rotation.y = Math.sin(t * 1.2) * 0.12;
-        memoryOrb.rotation.y = t * 0.3;
-        miniEarth.rotation.y = t * 0.3;
+        gardenTalkers.forEach((f, idx) => {
+          f.rightArm.shoulder.rotation.x = -0.45 + Math.sin(t * 2.1 + idx) * 0.18;
+          f.head.rotation.y = Math.sin(t * 1.4 + idx * 0.7) * 0.16;
+        });
+        godFig.rightArm.shoulder.rotation.x = -0.7 + Math.sin(t * 1.3) * 0.12;
+        soulWithGod.head.rotation.y = Math.sin(t * 1.1) * 0.1;
+        fountainWater.rotation.z = t * 0.25;
       });
       break;
     }
