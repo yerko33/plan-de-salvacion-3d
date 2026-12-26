@@ -2262,7 +2262,7 @@ export function buildInteriorScene(stationId) {
         isSpirit: false
       });
       poseSit(godJudge);
-      godJudge.group.position.set(0, 1.05, -5.35);
+      godJudge.group.position.set(0, 1.42, -5.35);
       godJudge.head.rotation.x = 0.18;
       godJudge.leftArm.shoulder.rotation.set(-0.52, 0, -0.15);
       godJudge.leftArm.elbow.rotation.x = -0.45;
@@ -2335,24 +2335,24 @@ export function buildInteriorScene(stationId) {
 
       // Púlpito con el Libro de la Vida abierto frente al Padre Celestial para que lo lea
       const pulpit = new THREE.Group();
-      pulpit.position.set(0, 0.95, -4.15);
+      pulpit.position.set(0, 1.10, -4.05);
       pulpit.rotation.y = Math.PI;
       const stand = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.45, 1.15, 16),
+        new THREE.CylinderGeometry(0.32, 0.45, 1.45, 16),
         new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.5, roughness: 0.25 })
       );
-      stand.position.y = 0.575;
+      stand.position.y = 0.725;
       const top = new THREE.Mesh(
         new THREE.BoxGeometry(1.1, 0.1, 0.8),
         new THREE.MeshStandardMaterial({ color: '#fffdf7' })
       );
-      top.position.y = 1.18;
+      top.position.y = 1.48;
       top.rotation.x = 0.28;
       const pageL = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.06, 0.65),
         new THREE.MeshStandardMaterial({ map: getBookPageTexture(), roughness: 0.7 })
       );
-      pageL.position.set(-0.24, 1.25, 0);
+      pageL.position.set(-0.24, 1.55, 0);
       pageL.rotation.set(0.28, 0, 0.12);
       const pageR = pageL.clone();
       pageR.position.x = 0.24;
