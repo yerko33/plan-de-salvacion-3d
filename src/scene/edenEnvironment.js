@@ -46,13 +46,13 @@ export function getEdenTerrainHeight(x, z) {
   const centerFlat = THREE.MathUtils.smoothstep(r, 4.5, 13.5);
   const hill = (fbm2(x * 0.14 + 4.2, z * 0.14 - 1.7, 4) - 0.35) * 4.4 * centerFlat;
 
-  // Cauce del río a la izquierda
-  const riverCarve = distStream < 2.2 ? (1 - THREE.MathUtils.smoothstep(distStream, 0.7, 2.2)) * 0.55 : 0;
+  // Acantilado rocoso al fondo del escenario (z < -9.5) para que la cascada nazca de la roca
+  const cliffRise = z < -9.2 ? THREE.MathUtils.smoothstep(-z, 9.2, 12.2) * 3.6 : 0;
 
-  // Cascada elevada al fondo del río
-  const waterfallRise = z < -6.5 && distStream < 4.5 ? THREE.MathUtils.smoothstep(-z, 6.5, 14.0) * 3.2 : 0;
+  // Cauce del río (arriba en el acantilado y abajo en el valle)
+  const riverCarve = distStream < 2.4 ? (1 - THREE.MathUtils.smoothstep(distStream, 0.8, 2.4)) * 0.55 : 0;
 
-  return Math.max(-0.55, hill + waterfallRise - riverCarve);
+  return Math.max(-0.55, hill + cliffRise - riverCarve);
 }
 
 /**
@@ -191,64 +191,69 @@ export function buildProceduralEdenEnvironment() {
     `
   });
 
-  // Cinta suave del río (ribbon mesh con UVs limpias de orilla a orilla)
-  const rLenSegs = 64;
-  const rWidSegs = 8;
-  const rVerts = [];
-  const rUvs = [];
-  const rIdx = [];
-  for (let i = 0; i <= rLenSegs; i++) {
-    const t = i / rLenSegs;
-    const z = -7.2 + t * 21.2;
-    const cx = streamCenterX(z);
-    // Laguna más ancha cerca de z = 1.2
-    const pondBulge = Math.exp(-Math.pow((z - 1.2) / 3.2, 2)) * 1.65;
-    const halfW = 1.35 + pondBulge;
-    for (let j = 0; j <= rWidSegs; j++) {
-      const u = j / rWidSegs;
-      const x = cx + (u - 0.5) * 2 * halfW;
-      rVerts.push(x, -0.02, z);
-      rUvs.push(u, t * 4.0);
+  // Cinta suave del río inferior (desde la base de la cascada z=-9.0 hasta el borde frontal z=22.0)
+  const buildRiverRibbon = (zStart, zEnd, yBase, segs = 64) => {
+    const rWidSegs = 8;
+    const rVerts = [];
+    const rUvs = [];
+    const rIdx = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const z = zStart + t * (zEnd - zStart);
+      const cx = streamCenterX(z);
+      const pondBulge = z > -5 ? Math.exp(-Math.pow((z - 1.2) / 3.2, 2)) * 1.65 : 0;
+      const halfW = 1.4 + pondBulge;
+      for (let j = 0; j <= rWidSegs; j++) {
+        const u = j / rWidSegs;
+        const x = cx + (u - 0.5) * 2 * halfW;
+        rVerts.push(x, yBase, z);
+        rUvs.push(u, t * 5.0);
+      }
     }
-  }
-  for (let i = 0; i < rLenSegs; i++) {
-    for (let j = 0; j < rWidSegs; j++) {
-      const a = i * (rWidSegs + 1) + j;
-      const b = a + 1;
-      const c = a + (rWidSegs + 1);
-      const d = c + 1;
-      rIdx.push(a, c, b, b, c, d);
+    for (let i = 0; i < segs; i++) {
+      for (let j = 0; j < rWidSegs; j++) {
+        const a = i * (rWidSegs + 1) + j;
+        const b = a + 1;
+        const c = a + (rWidSegs + 1);
+        const d = c + 1;
+        rIdx.push(a, c, b, b, c, d);
+      }
     }
-  }
-  const riverGeo = new THREE.BufferGeometry();
-  riverGeo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
-  riverGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
-  riverGeo.setIndex(rIdx);
-  riverGeo.computeVertexNormals();
-  const riverMesh = new THREE.Mesh(riverGeo, waterShaderMat);
-  group.add(riverMesh);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
+    geo.setIndex(rIdx);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, waterShaderMat);
+  };
 
-  // Cascada curva cayendo desde z=-9.4 hacia z=-7.2
-  const fallGeo = new THREE.PlaneGeometry(2.8, 3.8, 20, 20);
+  // Río superior sobre el acantilado (desde el borde trasero z=-22 hasta el salto z=-11.2)
+  group.add(buildRiverRibbon(-22.0, -11.2, 3.25, 24));
+  // Río inferior hasta el borde delantero del escenario (z=-9.0 a z=+22.0)
+  group.add(buildRiverRibbon(-9.0, 22.0, -0.02, 72));
+
+  // Cascada curva cayendo desde el borde del acantilado (z=-11.2, y=3.25) hasta el río inferior (z=-8.8, y=-0.05)
+  const fallGeo = new THREE.PlaneGeometry(3.0, 3.6, 20, 20);
   const fPos = fallGeo.attributes.position;
   for (let i = 0; i < fPos.count; i++) {
     const fy = fPos.getY(i);
-    const curveZ = Math.pow(Math.max(0, 1.9 - fy) / 3.8, 1.6) * 1.1;
+    const tDown = Math.max(0, 1.8 - fy) / 3.6;
+    const curveZ = Math.pow(tDown, 1.55) * 2.1;
     fPos.setZ(i, curveZ);
   }
   fallGeo.computeVertexNormals();
   const fallMesh = new THREE.Mesh(fallGeo, waterShaderMat);
-  fallMesh.position.set(streamCenterX(-7.6), 1.45, -8.3);
+  fallMesh.position.set(streamCenterX(-10.8), 1.58, -11.1);
   group.add(fallMesh);
 
-  // Bruma / espuma de cascada en la base (partículas suaves)
-  const mistCount = 120;
+  // Bruma / espuma de cascada en la base del acantilado
+  const mistCount = 140;
   const mistPos = new Float32Array(mistCount * 3);
-  const fallX = streamCenterX(-7.1);
+  const fallX = streamCenterX(-9.2);
   for (let i = 0; i < mistCount; i++) {
-    mistPos[i * 3] = fallX + (hash2(i, 41.2) - 0.5) * 3.0;
-    mistPos[i * 3 + 1] = 0.05 + hash2(i, 52.3) * 1.1;
-    mistPos[i * 3 + 2] = -7.0 + (hash2(i, 63.4) - 0.5) * 1.6;
+    mistPos[i * 3] = fallX + (hash2(i, 41.2) - 0.5) * 3.2;
+    mistPos[i * 3 + 1] = 0.08 + hash2(i, 52.3) * 1.25;
+    mistPos[i * 3 + 2] = -9.1 + (hash2(i, 63.4) - 0.5) * 1.8;
   }
   const mistGeo = new THREE.BufferGeometry();
   mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
@@ -269,6 +274,8 @@ export function buildProceduralEdenEnvironment() {
     metalness: 0.05
   });
   const rockPositions = [
+    [streamCenterX(-10.8) - 2.3, -10.8, 2.2], [streamCenterX(-10.8) + 2.3, -10.8, 2.1],
+    [streamCenterX(-12.5) - 2.6, -12.5, 2.4], [streamCenterX(-12.5) + 2.5, -12.5, 2.3],
     [-7.8, -7.2, 1.35], [-4.1, -6.8, 1.15], [-8.0, -3.5, 0.9], [-3.8, -1.8, 0.75],
     [-8.2, 2.2, 1.05], [-3.5, 3.8, 0.82], [-8.8, 6.5, 1.1], [6.8, -5.2, 1.25], [8.5, 4.5, 0.95]
   ];

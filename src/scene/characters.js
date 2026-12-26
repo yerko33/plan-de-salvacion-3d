@@ -154,6 +154,20 @@ function createFromBlenderGLB(archetype, opts) {
   const skirt = findNode('skirt') || new THREE.Group();
   const head = findNode('headGroup') || new THREE.Group();
 
+  // Diferenciación clara entre silueta femenina y masculina
+  if (gender === 'female') {
+    torsoPivot.scale.set(0.84, 0.96, 0.88);
+    skirt.scale.set(1.16, 1.02, 1.14);
+    head.scale.set(0.94, 0.96, 0.94);
+    if (hairLongObj) {
+      hairLongObj.visible = true;
+      hairLongObj.scale.set(1.06, 1.28, 1.05);
+    }
+  } else {
+    torsoPivot.scale.set(1.10, 1.02, 0.98);
+    skirt.scale.set(0.92, 1.0, 0.92);
+  }
+
   const leftArm = {
     shoulder: findNode('leftArm_shoulder') || new THREE.Group(),
     elbow: findNode('leftArm_elbow') || new THREE.Group()

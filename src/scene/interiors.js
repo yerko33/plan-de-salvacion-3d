@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
 import { loadAICharacter } from '../characters/AICharacter.js';
-import { buildProceduralEdenEnvironment, createOrganicTree } from './edenEnvironment.js';
+import { buildProceduralEdenEnvironment, createOrganicTree, getEdenTerrainHeight } from './edenEnvironment.js';
+import { makeLion, makeTiger, makeZebra } from './edenAnimals.js';
 import {
   getMarbleTexture,
   getGrassTexture,
@@ -632,13 +633,14 @@ export function buildInteriorScene(stationId) {
       root.add(edenEnv.group);
       animatables.push((t) => edenEnv.update(t));
 
-      // Sendero orgánico de piedras redondeadas
-      const stoneMat = new THREE.MeshStandardMaterial({ color: '#b08968', roughness: 0.9 });
-      for (let i = 0; i < 11; i++) {
-        const z = -1.5 + i * 1.1;
-        const x = Math.sin(i * 0.45) * 0.55;
-        const step = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.08, 12), stoneMat);
-        step.position.set(x, 0.04, z);
+      // Sendero orgánico de piedras hasta el borde del escenario (z = -4.5 a z = +21.5)
+      const stoneMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#9c8872', '#6e5d4b'), roughness: 0.9 });
+      for (let i = 0; i < 26; i++) {
+        const z = -4.5 + i * 1.02;
+        const x = Math.sin(z * 0.45) * 0.55;
+        const y = getEdenTerrainHeight(x, z);
+        const step = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.09, 12), stoneMat);
+        step.position.set(x, y + 0.04, z);
         step.receiveShadow = true;
         root.add(step);
       }
@@ -826,7 +828,20 @@ export function buildInteriorScene(stationId) {
       rabbit1.position.set(-2.2, 0, 3.2);
       const rabbit2 = makeRabbit();
       rabbit2.position.set(2.5, 0, 4.4);
-      root.add(rabbit1, rabbit2);
+
+      const lion = makeLion();
+      lion.position.set(4.6, getEdenTerrainHeight(4.6, 5.2), 5.2);
+      lion.rotation.y = -0.9;
+
+      const tiger = makeTiger();
+      tiger.position.set(-3.2, getEdenTerrainHeight(-3.2, -5.8), -5.8);
+      tiger.rotation.y = 0.75;
+
+      const zebra = makeZebra();
+      zebra.position.set(6.4, getEdenTerrainHeight(6.4, -1.2), -1.2);
+      zebra.rotation.y = -1.15;
+
+      root.add(rabbit1, rabbit2, lion, tiger, zebra);
 
       // Aves con cuerpo, cabeza, pico y alas curvas volando en círculo
       const birds = [];
@@ -870,13 +885,36 @@ export function buildInteriorScene(stationId) {
         eve.leftArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
         eve.rightArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
 
-        rabbit1.position.y = Math.abs(Math.sin(t * 3.2)) * 0.14;
-        rabbit2.position.y = Math.abs(Math.sin(t * 3.2 + 1.5)) * 0.14;
+        // Conejos: ciclo natural de pequeños saltos avanzando + pausas para olfatear el suelo
+        const r1Cycle = t % 4.2;
+        const r1Hop = r1Cycle < 1.4 ? Math.abs(Math.sin(r1Cycle * Math.PI * 2.15)) * 0.12 : 0;
+        const r1Step = r1Cycle < 1.4 ? (r1Cycle / 1.4) * 0.35 : 0.35 * (1 - (r1Cycle - 1.4) / 2.8);
+        rabbit1.position.set(-2.2 + r1Step, r1Hop, 3.2 + Math.sin(t * 0.3) * 0.25);
+        rabbit1.rotation.y = r1Cycle < 1.4 ? 0.8 : 0.8 + Math.sin(t * 4) * 0.08;
+
+        const r2Cycle = (t + 2.0) % 4.6;
+        const r2Hop = r2Cycle < 1.2 ? Math.abs(Math.sin(r2Cycle * Math.PI * 2.0)) * 0.10 : 0;
+        rabbit2.position.set(2.5, r2Hop, 4.4 + (r2Cycle < 1.2 ? r2Cycle * 0.22 : 0.26 * (1 - (r2Cycle - 1.2) / 3.4)));
+        rabbit2.rotation.y = -0.6 + Math.sin(t * 1.1) * 0.15;
+
         deer.rotation.y = -0.8 + Math.sin(t * 0.7) * 0.15;
         if (deer.userData.head) {
           deer.userData.head.rotation.x = Math.sin(t * 1.4) * 0.12;
         }
         lamb.rotation.y = 0.6 + Math.cos(t * 0.9) * 0.12;
+
+        // León, Tigre y Cebra con respiración y movimiento natural de cabeza
+        if (lion.userData.head) {
+          lion.userData.head.rotation.y = Math.sin(t * 0.6) * 0.18;
+          lion.userData.head.rotation.x = Math.sin(t * 1.1) * 0.06;
+        }
+        if (tiger.userData.head) {
+          tiger.userData.head.rotation.y = Math.cos(t * 0.75) * 0.2;
+        }
+        if (zebra.userData.head) {
+          zebra.userData.head.rotation.x = 0.15 + Math.sin(t * 1.3) * 0.16;
+          zebra.userData.head.rotation.y = Math.sin(t * 0.5) * 0.12;
+        }
 
         birds.forEach((b) => {
           const a = b.userData.angle + t * 0.45;
