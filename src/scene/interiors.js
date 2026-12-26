@@ -2262,12 +2262,8 @@ export function buildInteriorScene(stationId) {
         isSpirit: false
       });
       poseSit(godJudge);
-      godJudge.group.position.set(0, 1.42, -5.35);
-      godJudge.head.rotation.x = 0.18;
-      godJudge.leftArm.shoulder.rotation.set(-0.52, 0, -0.15);
-      godJudge.leftArm.elbow.rotation.x = -0.45;
-      godJudge.rightArm.shoulder.rotation.set(-0.52, 0, 0.15);
-      godJudge.rightArm.elbow.rotation.x = -0.45;
+      godJudge.group.position.set(0, 1.38, -4.95);
+      godJudge.head.rotation.x = 0.15;
       root.add(godJudge.group);
 
       // Persona siendo juzgada frente al trono (erguida, sin inclinarse ni saltar)
@@ -2335,7 +2331,7 @@ export function buildInteriorScene(stationId) {
 
       // Púlpito con el Libro de la Vida abierto frente al Padre Celestial para que lo lea
       const pulpit = new THREE.Group();
-      pulpit.position.set(0, 1.10, -4.05);
+      pulpit.position.set(0, 1.10, -3.75);
       pulpit.rotation.y = Math.PI;
       const stand = new THREE.Mesh(
         new THREE.CylinderGeometry(0.32, 0.45, 1.45, 16),
