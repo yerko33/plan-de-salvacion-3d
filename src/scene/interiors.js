@@ -1189,20 +1189,33 @@ export function buildInteriorScene(stationId) {
       preGlow.position.set(0, 8, -2);
       root.add(preGlow);
 
-      // Plataforma celestial superior con anillos de luz
-      const preDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(5.5, 48),
-        new THREE.MeshStandardMaterial({
-          color: '#fff8dc',
+      // Santuario Celestial Preterrenal arriba (como en Vida Preterrenal)
+      const premortalTop = new THREE.Group();
+      premortalTop.position.set(0, 6.8, -2.5);
+      loadStageGLB('models/stage_premortal.glb', premortalTop, (clone) => {
+        clone.scale.setScalar(0.28);
+      });
+      root.add(premortalTop);
+
+      // Espíritus despidiendo al alma desde el reino preterrenal
+      [-1.4, 1.4].forEach((sx, idx) => {
+        const companion = createRealisticCharacter({
+          archetype: idx === 0 ? 'female' : 'male',
+          robeColor: '#e2ecff',
+          skinColor: '#eab696',
+          hairColor: idx === 0 ? '#5c3d2e' : '#3b281c',
           emissive: '#ffd97d',
-          emissiveIntensity: 0.45,
-          transparent: true,
-          opacity: 0.75
-        })
-      );
-      preDisc.rotation.x = -Math.PI / 2;
-      preDisc.position.set(0, 6.8, -2.5);
-      root.add(preDisc);
+          emissiveIntensity: 0.14,
+          scale: 0.72,
+          gender: idx === 0 ? 'female' : 'male',
+          hasLongHair: idx === 0,
+          isSpirit: true
+        });
+        companion.group.position.set(sx, 6.82, -2.9);
+        companion.group.lookAt(0, 6.82, 0);
+        companion.rightArm.shoulder.rotation.x = -1.2;
+        root.add(companion.group);
+      });
 
       // Velo del Olvido: vórtice de anillos translúcidos y espiral de polvo estelar
       const veilRings = [];
@@ -1263,10 +1276,13 @@ export function buildInteriorScene(stationId) {
       root.add(earthBelow);
 
       const soul = createRealisticCharacter({
+        archetype: 'male',
         robeColor: '#fffdf5',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.65,
-        scale: 1.05,
+        emissiveIntensity: 0.28,
+        scale: 0.95,
         isSpirit: true
       });
       root.add(soul.group);
@@ -1278,12 +1294,25 @@ export function buildInteriorScene(stationId) {
           r.rotation.z = t * (0.25 + idx * 0.1);
         });
 
-        const prog = (t * 0.18) % 1;
-        const y = 6.8 - prog * 7.2;
-        const z = -2.5 + prog * 4.5;
+        // Ciclo: 0..1.5s en Vida Preterrenal -> 1.5..6.5s descendiendo por el Velo -> 6.5..8.5s llegando a la Tierra
+        const cycle = t % 8.5;
+        let y = 6.85;
+        let z = -2.5;
+        if (cycle < 1.5) {
+          y = 6.85;
+          z = -2.5;
+        } else if (cycle < 6.5) {
+          const p = THREE.MathUtils.smoothstep(cycle, 1.5, 6.5);
+          y = 6.85 - p * 7.25;
+          z = -2.5 + p * 4.7;
+        } else {
+          y = -0.4;
+          z = 2.2;
+        }
         soul.group.position.set(0, y, z);
-        soul.leftArm.shoulder.rotation.x = -0.35 + Math.sin(t * 3) * 0.22;
-        soul.rightArm.shoulder.rotation.x = -0.35 - Math.sin(t * 3) * 0.22;
+        const descending = cycle >= 1.5 && cycle < 6.5;
+        soul.leftArm.shoulder.rotation.x = descending ? -0.35 + Math.sin(t * 3) * 0.18 : 0;
+        soul.rightArm.shoulder.rotation.x = descending ? -0.35 - Math.sin(t * 3) * 0.18 : 0;
       });
       break;
     }
