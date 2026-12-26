@@ -1581,7 +1581,7 @@ export function buildInteriorScene(stationId) {
 
       // 1. Getsemaní
       const geth = new THREE.Group();
-      geth.position.set(-11, 0, 1);
+      geth.position.set(-10.5, 0, 1);
       const olive = createDetailedTree({ foliageColor: '#3a5a40', scale: 1.1 });
       olive.position.set(-1, 0, -1.5);
       const jesusPray = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
@@ -1589,47 +1589,123 @@ export function buildInteriorScene(stationId) {
       geth.add(olive, jesusPray.group, createLightShaft(0, 4, 0, 0.8, 2.2, 8, '#ffe89c', 0.14));
       root.add(geth);
 
-      // 2. Juicio injusto
+      // 2. Juicio ante Pilato: Pilato con Jesús, Barrabás y el pueblo judío
       const trial = new THREE.Group();
-      trial.position.set(-5.5, 0, -0.5);
-      const pilate = createRealisticCharacter({ robeColor: '#7f1d1d', sashColor: '#ffd97d', scale: 1.05 });
+      trial.position.set(-3.8, 0, -0.5);
+      const dais = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.4, 1.4),
+        new THREE.MeshStandardMaterial({ map: getStoneTexture('#cbd5e1', '#94a3b8'), roughness: 0.7 })
+      );
+      dais.position.set(0, 0.2, -1.2);
+      dais.receiveShadow = true;
+
+      const pilate = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#7f1d1d',
+        sashColor: '#ffd97d',
+        skinColor: '#eab696',
+        hairColor: '#3b281c',
+        scale: 1.05
+      });
       pilate.group.position.set(0, 0.4, -1.2);
-      const jesusTrial = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
-      jesusTrial.group.position.set(0, 0, 0.8);
-      jesusTrial.group.lookAt(0, 1, -1.2);
-      trial.add(pilate.group, jesusTrial.group);
+      pilate.rightArm.shoulder.rotation.set(-0.9, 0, -0.35);
+
+      const jesusTrial = createRealisticCharacter({
+        archetype: 'jesus',
+        robeColor: '#f8f9fa',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
+        scale: 1.0,
+        hasBeard: true,
+        hasLongHair: true
+      });
+      jesusTrial.group.position.set(-0.85, 0, 0.35);
+      jesusTrial.group.lookAt(0, 0, 2.2);
+
+      const barabbas = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#5c4033',
+        skinColor: '#d49a6a',
+        hairColor: '#1f1614',
+        scale: 1.02,
+        hasBeard: true
+      });
+      barabbas.group.position.set(0.85, 0, 0.35);
+      barabbas.group.lookAt(0, 0, 2.2);
+
+      trial.add(dais, pilate.group, jesusTrial.group, barabbas.group);
+
+      // Pueblo judío frente al estrado
+      const crowdColors = ['#78350f', '#475569', '#6b705c', '#582f0e', '#334155'];
+      [
+        [-1.6, 2.0], [-0.8, 2.25], [0, 2.35], [0.85, 2.2], [1.65, 2.0]
+      ].forEach(([cx, cz], idx) => {
+        const isWoman = idx === 1 || idx === 3;
+        const citizen = createRealisticCharacter({
+          archetype: isWoman ? 'female' : 'male',
+          robeColor: crowdColors[idx],
+          skinColor: '#e5b38c',
+          hairColor: '#2c1e16',
+          scale: isWoman ? 0.92 : 0.96,
+          gender: isWoman ? 'female' : 'male',
+          hasLongHair: isWoman
+        });
+        citizen.group.position.set(cx, 0, cz);
+        citizen.group.lookAt(0, 0, -1.0);
+        citizen.rightArm.shoulder.rotation.x = -1.6 + (idx % 2) * 0.25;
+        trial.add(citizen.group);
+      });
       root.add(trial);
 
-      // 3. Azotes en la columna
-      const scourging = new THREE.Group();
-      scourging.position.set(0, 0, 0.5);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.5, 12), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
-      post.position.set(0, 0.75, -0.3);
-      const jesusScourge = createRealisticCharacter({ robeColor: '#e2e8f0', scale: 1.0, hasBeard: true, hasLongHair: true });
-      jesusScourge.torsoPivot.rotation.x = 0.45;
-      jesusScourge.leftArm.shoulder.rotation.x = -1.2;
-      jesusScourge.rightArm.shoulder.rotation.x = -1.2;
-      scourging.add(post, jesusScourge.group);
-      root.add(scourging);
-
-      // 4. Crucifixión
+      // 3. Crucifixión con 2 mujeres y 1 hombre arrodillados bajo la cruz (rodillas en el suelo)
       const crux = new THREE.Group();
-      crux.position.set(5.5, 0, -0.5);
+      crux.position.set(3.8, 0, -0.5);
       const woodMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
       const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.8, 0.26), woodMat);
       vBeam.position.y = 2.4;
       const hBeam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 0.24), woodMat);
       hBeam.position.y = 3.6;
-      const jesusCross = createRealisticCharacter({ robeColor: '#f1f5f9', scale: 0.95, hasBeard: true, hasLongHair: true });
+      const jesusCross = createRealisticCharacter({
+        archetype: 'jesus',
+        robeColor: '#f1f5f9',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
+        scale: 0.95,
+        hasBeard: true,
+        hasLongHair: true
+      });
       jesusCross.group.position.set(0, 1.9, 0.22);
-      jesusCross.leftArm.shoulder.rotation.z = -1.45;
-      jesusCross.rightArm.shoulder.rotation.z = 1.45;
+      jesusCross.leftArm.shoulder.rotation.z = 1.45;
+      jesusCross.rightArm.shoulder.rotation.z = -1.45;
+
+      // 2 mujeres y 1 hombre arrodillados bajo la cruz
+      const kneelerSpecs = [
+        { x: -0.95, z: 1.05, gender: 'female', robe: '#475569' },
+        { x: 0.0, z: 1.25, gender: 'female', robe: '#6d597a' },
+        { x: 0.95, z: 1.05, gender: 'male', robe: '#5c4033' }
+      ];
+      kneelerSpecs.forEach((k) => {
+        const person = createRealisticCharacter({
+          archetype: k.gender === 'female' ? 'female' : 'male',
+          robeColor: k.robe,
+          skinColor: '#e5b38c',
+          hairColor: '#3b281c',
+          scale: k.gender === 'female' ? 0.93 : 0.98,
+          gender: k.gender,
+          hasLongHair: k.gender === 'female'
+        });
+        poseKneelPray(person);
+        person.group.position.set(k.x, 0, k.z);
+        person.group.lookAt(0, 0, 0);
+        crux.add(person.group);
+      });
+
       crux.add(vBeam, hBeam, jesusCross.group);
       root.add(crux);
 
-      // 5. Tumba vacía y Resurrección
+      // 4. Tumba vacía y Resurrección
       const resGroup = new THREE.Group();
-      resGroup.position.set(11, 0, 1);
+      resGroup.position.set(10.5, 0, 1);
       const tomb = new THREE.Mesh(
         new THREE.SphereGeometry(1.9, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: '#adb5bd', roughness: 0.9 })
@@ -1638,30 +1714,32 @@ export function buildInteriorScene(stationId) {
       const tombLight = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
       tombLight.position.set(0, 0.8, 0.65);
       const saviorRisen = createRealisticCharacter({
+        archetype: 'jesus',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.95,
+        emissiveIntensity: 0.22,
         scale: 1.12,
         hasBeard: true,
         hasLongHair: true,
         isSpirit: true
       });
       saviorRisen.group.position.set(0, 0, 1.5);
-      saviorRisen.leftArm.shoulder.rotation.set(-0.4, 0, -0.7);
-      saviorRisen.rightArm.shoulder.rotation.set(-0.4, 0, 0.7);
+      saviorRisen.leftArm.shoulder.rotation.set(-0.4, 0, 0.65);
+      saviorRisen.rightArm.shoulder.rotation.set(-0.4, 0, -0.65);
       resGroup.add(tomb, tombLight, saviorRisen.group, createLightShaft(0, 4.5, 1.5, 1.1, 2.8, 9, '#fff3b0', 0.16));
       root.add(resGroup);
 
       subSteps = [
         { title: '1. Getsemaní', desc: 'Jesucristo ora en agonía en el huerto de Getsemaní, tomando sobre Sí nuestros pecados y dolores.' },
-        { title: '2. Juicio Injusto', desc: 'El Salvador es juzgado injustamente ante las autoridades humanas.' },
-        { title: '3. Azotes', desc: 'Sufre humillación y azotes con mansedumbre por amor a la humanidad.' },
-        { title: '4. Crucifixión', desc: 'Entrega Su vida voluntariamente en la cruz del Gólgota.' },
-        { title: '5. Resurrección', desc: 'Al tercer día sale glorioso de la tumba vacía, venciendo la muerte para siempre.' }
+        { title: '2. Juicio ante Pilato', desc: 'Pilato presenta a Jesús y a Barrabás ante la multitud del pueblo judío.' },
+        { title: '3. Crucifixión', desc: 'Entrega Su vida voluntariamente en la cruz del Gólgota mientras Sus seres cercanos oran al pie.' },
+        { title: '4. Resurrección', desc: 'Al tercer día sale glorioso de la tumba vacía, venciendo la muerte para siempre.' }
       ];
       setSubStep = (idx) => {
-        [geth, trial, scourging, crux, resGroup].forEach((grp, i) => {
+        [geth, trial, crux, resGroup].forEach((grp, i) => {
           grp.scale.setScalar(i === idx ? 1.15 : 0.95);
         });
       };
