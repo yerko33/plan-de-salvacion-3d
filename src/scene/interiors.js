@@ -1086,16 +1086,58 @@ export function buildInteriorScene(stationId) {
       root.add(adam.group, eve.group);
 
       animatables.push((t) => {
-        const walkZ = 1.5 + Math.sin(t * 0.45) * 3.2;
-        const dir = Math.cos(t * 0.45) >= 0 ? 0 : Math.PI;
-        adam.group.position.set(-0.65, Math.abs(Math.sin(t * 3.5)) * 0.04, walkZ);
-        eve.group.position.set(0.65, Math.abs(Math.sin(t * 3.5 + 0.4)) * 0.04, walkZ);
+        // Caminar pausado de Adán y Eva sin saltos, con pausas al llegar a cada extremo
+        const cycle = t % 16.0;
+        let walkZ = -1.5;
+        let dir = 0;
+        let isWalking = false;
+
+        if (cycle < 5.0) {
+          const p = THREE.MathUtils.smoothstep(cycle, 0.0, 5.0);
+          walkZ = -1.5 + p * 6.0;
+          dir = 0;
+          isWalking = cycle > 0.25 && cycle < 4.75;
+        } else if (cycle < 8.0) {
+          walkZ = 4.5;
+          dir = 0;
+          isWalking = false;
+        } else if (cycle < 13.0) {
+          const p = THREE.MathUtils.smoothstep(cycle, 8.0, 13.0);
+          walkZ = 4.5 - p * 6.0;
+          dir = Math.PI;
+          isWalking = cycle > 8.25 && cycle < 12.75;
+        } else {
+          walkZ = -1.5;
+          dir = Math.PI;
+          isWalking = false;
+        }
+
+        const yAdam = getEdenTerrainHeight(-0.65, walkZ);
+        const yEve = getEdenTerrainHeight(0.65, walkZ);
+        adam.group.position.set(-0.65, yAdam, walkZ);
+        eve.group.position.set(0.65, yEve, walkZ);
         adam.group.rotation.y = dir;
         eve.group.rotation.y = dir;
-        adam.leftArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
-        adam.rightArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
-        eve.leftArm.shoulder.rotation.x = -Math.sin(t * 3.5) * 0.35;
-        eve.rightArm.shoulder.rotation.x = Math.sin(t * 3.5) * 0.35;
+
+        const armSwing = isWalking ? Math.sin(t * 2.2) * 0.24 : 0;
+        const legSwing = isWalking ? Math.sin(t * 2.2) * 0.22 : 0;
+        adam.leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(adam.leftArm.shoulder.rotation.x, armSwing, 0.12);
+        adam.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(adam.rightArm.shoulder.rotation.x, -armSwing, 0.12);
+        eve.leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(eve.leftArm.shoulder.rotation.x, -armSwing, 0.12);
+        eve.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(eve.rightArm.shoulder.rotation.x, armSwing, 0.12);
+
+        adam.leftLeg.legPivot.rotation.x = THREE.MathUtils.lerp(adam.leftLeg.legPivot.rotation.x, -legSwing, 0.12);
+        adam.rightLeg.legPivot.rotation.x = THREE.MathUtils.lerp(adam.rightLeg.legPivot.rotation.x, legSwing, 0.12);
+        eve.leftLeg.legPivot.rotation.x = THREE.MathUtils.lerp(eve.leftLeg.legPivot.rotation.x, legSwing, 0.12);
+        eve.rightLeg.legPivot.rotation.x = THREE.MathUtils.lerp(eve.rightLeg.legPivot.rotation.x, -legSwing, 0.12);
+
+        if (!isWalking) {
+          adam.head.rotation.y = Math.sin(t * 0.8) * 0.18;
+          eve.head.rotation.y = -Math.sin(t * 0.8) * 0.18;
+        } else {
+          adam.head.rotation.y = THREE.MathUtils.lerp(adam.head.rotation.y, 0, 0.1);
+          eve.head.rotation.y = THREE.MathUtils.lerp(eve.head.rotation.y, 0, 0.1);
+        }
 
         // Conejos: ciclo natural de pequeños saltos avanzando + pausas para olfatear el suelo
         const r1Cycle = t % 4.2;

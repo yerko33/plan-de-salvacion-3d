@@ -51,15 +51,15 @@ export function makeLion() {
   const maneMat = new THREE.MeshStandardMaterial({ color: '#6b3e1b', roughness: 0.9 });
   const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42', roughness: 0.4 });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 14), fur);
-  body.scale.set(0.85, 0.88, 1.65);
-  body.position.y = 0.68;
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.30, 16, 14), fur);
+  body.scale.set(0.76, 0.82, 1.75);
+  body.position.y = 0.66;
   body.castShadow = true;
 
   // Melena frondosa alrededor del cuello/cabeza
-  const mane = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), maneMat);
-  mane.scale.set(1.05, 1.12, 0.95);
-  mane.position.set(0, 0.86, 0.44);
+  const mane = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), maneMat);
+  mane.scale.set(1.02, 1.10, 0.92);
+  mane.position.set(0, 0.84, 0.42);
   mane.castShadow = true;
 
   const head = new THREE.Group();
