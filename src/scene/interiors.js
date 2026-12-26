@@ -1340,7 +1340,14 @@ export function buildInteriorScene(stationId) {
       );
       rRock.scale.set(1.4, 0.6, 1.1);
       rRock.position.set(0, 0.25, -1.0);
-      const repentFig = createRealisticCharacter({ robeColor: '#cbd5e1', scale: 1.0 });
+      const repentFig = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#cbd5e1',
+        skinColor: '#e5b38c',
+        hairColor: '#3b281c',
+        emissiveIntensity: 0.04,
+        scale: 1.0
+      });
       poseKneelPray(repentFig);
       repentGroup.add(rTree1, rTree2, rRock, repentFig.group, createLightShaft(0, 4, 0, 0.7, 1.8, 8, '#ffe89c', 0.14));
       root.add(repentGroup);
@@ -1371,12 +1378,37 @@ export function buildInteriorScene(stationId) {
         col.position.set(px, 0.15, -1.6);
         bapGroup.add(col);
       });
-      const baptizer = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.72 });
-      baptizer.group.position.set(-0.45, 0.28, 0);
-      baptizer.group.rotation.y = Math.PI / 2;
-      const candidate = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.66 });
-      candidate.group.position.set(0.45, 0.22, 0);
+      // Bautizador mirando al frente: brazo derecho en escuadra, brazo izquierdo afirmando al candidato
+      const baptizer = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8fafc',
+        skinColor: '#eab696',
+        hairColor: '#3b281c',
+        emissiveIntensity: 0.04,
+        scale: 0.96
+      });
+      baptizer.group.position.set(-0.35, 0.28, 0);
+      baptizer.group.rotation.y = 0;
+      baptizer.rightArm.shoulder.rotation.set(-1.35, 0, -0.25);
+      baptizer.rightArm.elbow.rotation.x = -1.55;
+      baptizer.leftArm.shoulder.rotation.set(-0.9, 0, -0.35);
+      baptizer.leftArm.elbow.rotation.x = -0.35;
+
+      // Candidato de costado mirando al bautizador, afirmado del brazo izquierdo (no el alzado)
+      const candidate = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8fafc',
+        skinColor: '#e5b38c',
+        hairColor: '#4a3525',
+        emissiveIntensity: 0.04,
+        scale: 0.93
+      });
+      candidate.group.position.set(0.34, 0.25, 0.05);
       candidate.group.rotation.y = -Math.PI / 2;
+      candidate.rightArm.shoulder.rotation.set(-0.95, 0, 0.15);
+      candidate.rightArm.elbow.rotation.x = -0.65;
+      candidate.leftArm.shoulder.rotation.set(-0.85, 0, -0.15);
+      candidate.leftArm.elbow.rotation.x = -0.65;
       bapGroup.add(bapPad, font, water, baptizer.group, candidate.group);
       root.add(bapGroup);
 
@@ -1391,12 +1423,26 @@ export function buildInteriorScene(stationId) {
       chapelRug.receiveShadow = true;
       const chair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.65), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
       chair.position.y = 0.24;
-      const seated = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
+      const seated = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8fafc',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
+        emissiveIntensity: 0.04,
+        scale: 0.95
+      });
       poseSit(seated);
       seated.group.position.set(0, 0.1, 0);
 
       // Poseedores del sacerdocio completamente rectos (lookAt a y=0) con manos sobre la cabeza del sentado
-      const elder1 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
+      const elder1 = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#1e293b',
+        skinColor: '#e5b38c',
+        hairColor: '#2c1e16',
+        emissiveIntensity: 0.03,
+        scale: 1.0
+      });
       elder1.group.position.set(-0.48, 0, -0.45);
       elder1.group.lookAt(0, 0, 0);
       elder1.rightArm.shoulder.rotation.set(-1.32, 0, -0.18);
@@ -1404,7 +1450,14 @@ export function buildInteriorScene(stationId) {
       elder1.leftArm.shoulder.rotation.set(-1.25, 0, 0.12);
       elder1.leftArm.elbow.rotation.x = -0.25;
 
-      const elder2 = createRealisticCharacter({ robeColor: '#1e293b', scale: 1.0 });
+      const elder2 = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#1e293b',
+        skinColor: '#d49a6a',
+        hairColor: '#3b281c',
+        emissiveIntensity: 0.03,
+        scale: 1.0
+      });
       elder2.group.position.set(0.48, 0, -0.45);
       elder2.group.lookAt(0, 0, 0);
       elder2.leftArm.shoulder.rotation.set(-1.32, 0, 0.18);
@@ -1419,15 +1472,21 @@ export function buildInteriorScene(stationId) {
       const templeGroup = new THREE.Group();
       templeGroup.position.set(10.0, 0, -2.5);
       const tMat = new THREE.MeshStandardMaterial({
-        color: '#f8f9fa',
-        map: getMarbleTexture('#f8f9fa', '#e2e8f0'),
-        emissive: '#ffe8a3',
-        emissiveIntensity: 0.2,
-        roughness: 0.2
+        color: '#e5e7eb',
+        map: getMarbleTexture('#e5e7eb', '#cbd5e1'),
+        emissive: '#ffd97d',
+        emissiveIntensity: 0.03,
+        roughness: 0.45
       });
       const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 3.0), tMat);
       tBase.position.y = 1.3;
       tBase.castShadow = true;
+      tBase.receiveShadow = true;
+      const tDoor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 1.45, 0.12),
+        new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 })
+      );
+      tDoor.position.set(0, 0.72, 1.51);
       const tTower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 1.1), tMat);
       tTower.position.y = 3.9;
       tTower.castShadow = true;
@@ -1449,10 +1508,33 @@ export function buildInteriorScene(stationId) {
         templeGroup.add(tree);
       });
 
-      const dad = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.75 });
-      const mom = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.96, gender: 'female', hasLongHair: true });
-      const child = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.65 });
-      templeGroup.add(tBase, tTower, tSpire, walkway, dad.group, mom.group, child.group);
+      const dad = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8f9fa',
+        skinColor: '#eab696',
+        hairColor: '#3b281c',
+        emissiveIntensity: 0.04,
+        scale: 1.0
+      });
+      const mom = createRealisticCharacter({
+        archetype: 'female',
+        robeColor: '#f8f9fa',
+        skinColor: '#f1c29b',
+        hairColor: '#5c3d2e',
+        emissiveIntensity: 0.04,
+        scale: 0.96,
+        gender: 'female',
+        hasLongHair: true
+      });
+      const child = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f8f9fa',
+        skinColor: '#f1c29b',
+        hairColor: '#4a3525',
+        emissiveIntensity: 0.04,
+        scale: 0.65
+      });
+      templeGroup.add(tBase, tDoor, tTower, tSpire, walkway, dad.group, mom.group, child.group);
       root.add(templeGroup);
 
       subSteps = [
@@ -1469,13 +1551,26 @@ export function buildInteriorScene(stationId) {
       };
 
       animatables.push((t) => {
-        const z = 4.6 - ((t * 0.7) % 2.4);
+        const cycle = t % 7.0;
+        const walking = cycle < 5.0;
+        const p = walking ? THREE.MathUtils.smoothstep(cycle, 0.0, 5.0) : 1.0;
+        const z = 5.4 - p * 3.3;
+
         dad.group.position.set(-0.55, 0, z);
         mom.group.position.set(0.55, 0, z);
         child.group.position.set(0, 0, z + 0.35);
         dad.group.rotation.y = Math.PI;
         mom.group.rotation.y = Math.PI;
         child.group.rotation.y = Math.PI;
+
+        const swing = walking && cycle > 0.2 && cycle < 4.8 ? Math.sin(t * 2.6) * 0.26 : 0;
+        [dad, mom, child].forEach((person, idx) => {
+          const phase = idx === 1 ? -swing : swing;
+          person.leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(person.leftArm.shoulder.rotation.x, phase, 0.14);
+          person.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(person.rightArm.shoulder.rotation.x, -phase, 0.14);
+          person.leftLeg.legPivot.rotation.x = THREE.MathUtils.lerp(person.leftLeg.legPivot.rotation.x, -phase, 0.14);
+          person.rightLeg.legPivot.rotation.x = THREE.MathUtils.lerp(person.rightLeg.legPivot.rotation.x, phase, 0.14);
+        });
       });
       break;
     }

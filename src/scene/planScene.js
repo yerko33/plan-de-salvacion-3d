@@ -109,6 +109,7 @@ export class PlanScene {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.screenSpacePanning = true;
+    this.controls.zoomToCursor = true;
     this.controls.enablePan = true;
     this.controls.panSpeed = 1.15;
     this.controls.rotateSpeed = 0.85;
@@ -527,7 +528,7 @@ export class PlanScene {
     this.scene.background = new THREE.Color(bgHex);
     this.scene.fog = new THREE.FogExp2(bgHex, 0.012);
 
-    this.controls.minDistance = 4;
+    this.controls.minDistance = 1.2;
     this.controls.maxDistance = 38;
     this.camera.position.set(0, 7.5, 16);
     this.controls.target.set(0, 1.8, -2);
