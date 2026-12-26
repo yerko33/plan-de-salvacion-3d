@@ -696,11 +696,27 @@ export function buildInteriorScene(stationId) {
 
       root.add(sunGroup, moon, starsField);
 
-      // Pequeñas figuras de Adán y Eva sobre la tierra en el día 6
+      // Pequeñas figuras de Adán y Eva estrictamente sobre tierra firme verde en el día 6
+      const humanSpot =
+        landPoints.find((p) => p.ny > 0.35 && p.elev > 0.56 && p.elev < 0.65) ||
+        landPoints[0] || { nx: 0, ny: 1, nz: 0, elev: 0.58 };
+      const spotNormal = new THREE.Vector3(humanSpot.nx, humanSpot.ny, humanSpot.nz).normalize();
+      const spotTangent = new THREE.Vector3(1, 0, 0).cross(spotNormal);
+      if (spotTangent.lengthSq() < 0.01) spotTangent.set(0, 0, 1).cross(spotNormal);
+      spotTangent.normalize();
+
+      const placeOnLand = (charGroup, offset) => {
+        const dir = spotNormal.clone().addScaledVector(spotTangent, offset).normalize();
+        const elev = getEarthElevation(dir.x, dir.y, dir.z);
+        const rSurf = 3.12 + Math.max(0, elev - 0.50) * 0.42;
+        charGroup.position.copy(dir.clone().multiplyScalar(rSurf));
+        charGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      };
+
       const adamOnEarth = createRealisticCharacter({ archetype: 'male', scale: 0.42, robeColor: '#e9edc9' });
-      adamOnEarth.group.position.set(-0.3, 3.1, 0);
+      placeOnLand(adamOnEarth.group, -0.075);
       const eveOnEarth = createRealisticCharacter({ archetype: 'female', scale: 0.4, robeColor: '#faedcd', gender: 'female', hasLongHair: true });
-      eveOnEarth.group.position.set(0.3, 3.1, 0);
+      placeOnLand(eveOnEarth.group, 0.075);
       earthGroup.add(adamOnEarth.group, eveOnEarth.group);
 
       // Jehová y Miguel (Adán) uno al lado del otro sobre el puente celestial (sin pilares detrás)
