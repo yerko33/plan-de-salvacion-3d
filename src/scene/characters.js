@@ -94,9 +94,9 @@ function createFromBlenderGLB(archetype, opts) {
   });
 
   const skinMat = new THREE.MeshStandardMaterial({
-    color: isSpirit ? robeColor : skinColor,
+    color: skinColor,
     emissive: isSpirit ? emissive : '#3b1c0a',
-    emissiveIntensity: isSpirit ? emissiveIntensity * 0.72 : 0.06,
+    emissiveIntensity: isSpirit ? Math.min(0.12, emissiveIntensity * 0.25) : 0.06,
     roughness: 0.45,
     metalness: 0.02,
     transparent,
@@ -104,9 +104,9 @@ function createFromBlenderGLB(archetype, opts) {
   });
 
   const hairMat = new THREE.MeshStandardMaterial({
-    color: isSpirit ? robeColor : hairColor,
+    color: hairColor,
     emissive: isSpirit ? emissive : '#000000',
-    emissiveIntensity: isSpirit ? emissiveIntensity * 0.5 : 0,
+    emissiveIntensity: isSpirit ? Math.min(0.08, emissiveIntensity * 0.15) : 0,
     roughness: 0.8,
     transparent,
     opacity
@@ -168,6 +168,10 @@ function createFromBlenderGLB(archetype, opts) {
   } else {
     torsoPivot.scale.set(1.10, 1.02, 0.98);
     skirt.scale.set(0.92, 1.0, 0.92);
+    if (hairLongObj && hairLongObj.visible) {
+      hairLongObj.position.z -= 0.05;
+      hairLongObj.scale.set(0.92, 1.02, 0.52);
+    }
   }
 
   const leftArm = {

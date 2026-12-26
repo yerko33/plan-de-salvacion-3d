@@ -327,10 +327,11 @@ export function buildInteriorScene(stationId) {
       const father = createRealisticCharacter({
         archetype: 'father',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
         hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.22,
         scale: 1.35,
         hasBeard: true,
         hasLongHair: true,
@@ -343,10 +344,11 @@ export function buildInteriorScene(stationId) {
       const jehovah = createRealisticCharacter({
         archetype: 'jesus',
         robeColor: '#fffdf5',
+        skinColor: '#eab696',
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.30,
+        emissiveIntensity: 0.20,
         scale: 1.18,
         hasBeard: true,
         hasLongHair: true,
@@ -360,10 +362,11 @@ export function buildInteriorScene(stationId) {
       const lucifer = createRealisticCharacter({
         archetype: 'lucifer',
         robeColor: '#8b2635',
+        skinColor: '#d9a78c',
         hairColor: '#1f1614',
         sashColor: '#660708',
         emissive: '#660708',
-        emissiveIntensity: 0.4,
+        emissiveIntensity: 0.22,
         scale: 1.16,
         hasWings: true,
         isSpirit: true
@@ -372,23 +375,29 @@ export function buildInteriorScene(stationId) {
       lucifer.group.lookAt(0, 1.6, -5.5);
       root.add(lucifer.group);
 
-      // Multitud de espíritus escuchando y regocijándose
+      // Multitud de espíritus escuchando y regocijándose (con tonos naturales de piel, cabello y género diferenciado)
+      const spiritSkins = ['#f1c29b', '#e5b38c', '#d49a6a', '#eab696'];
+      const spiritHairs = ['#4a3525', '#2c1e16', '#6b4c35', '#8d6e4c', '#c9a66b'];
       const spirits = [];
       for (let i = 0; i < 42; i++) {
         const tier = i % 3;
         const r = 7.2 + tier * 3.4;
         const angle = -Math.PI * 0.1 + ((i / 42) * Math.PI * 1.2);
         const isAngel = i % 5 === 0;
+        const isFemale = i % 2 === 1;
         const fig = createRealisticCharacter({
-          archetype: isAngel ? 'angel' : (i % 2 === 0 ? 'male' : 'female'),
-          robeColor: '#e2ecff',
+          archetype: isAngel ? 'angel' : (isFemale ? 'female' : 'male'),
+          robeColor: isFemale ? '#f1f5f9' : '#e2ecff',
+          skinColor: spiritSkins[i % spiritSkins.length],
+          hairColor: spiritHairs[i % spiritHairs.length],
           sashColor: isAngel ? '#ffd97d' : null,
           emissive: '#ffd97d',
-          emissiveIntensity: 0.18,
-          scale: 0.8,
+          emissiveIntensity: 0.12,
+          scale: isFemale ? 0.78 : 0.82,
           hasWings: isAngel,
+          hasLongHair: isFemale,
           isSpirit: true,
-          gender: i % 2 === 0 ? 'male' : 'female'
+          gender: isFemale ? 'female' : 'male'
         });
         const baseY = 0.2 + tier * 0.3;
         fig.group.position.set(Math.cos(angle) * r, baseY, Math.sin(angle) * r);
