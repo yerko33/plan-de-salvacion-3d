@@ -128,60 +128,107 @@ export function getOceanTexture() {
   return tex;
 }
 
+function hash3(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function noise3(x, y, z) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fy = y - iy;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const n000 = hash3(ix, iy, iz);
+  const n100 = hash3(ix + 1, iy, iz);
+  const n010 = hash3(ix, iy + 1, iz);
+  const n110 = hash3(ix + 1, iy + 1, iz);
+  const n001 = hash3(ix, iy, iz + 1);
+  const n101 = hash3(ix + 1, iy, iz + 1);
+  const n011 = hash3(ix, iy + 1, iz + 1);
+  const n111 = hash3(ix + 1, iy + 1, iz + 1);
+
+  return lerp(
+    lerp(lerp(n000, n100, ux), lerp(n010, n110, ux), uy),
+    lerp(lerp(n001, n101, ux), lerp(n011, n111, ux), uy),
+    uz
+  );
+}
+
+/**
+ * Elevación continental determinista [0..1] para una dirección unitaria (nx, ny, nz)
+ * en la esfera de la Tierra. > 0.50 es tierra firme, <= 0.50 es océano.
+ */
+export function getEarthElevation(nx, ny, nz) {
+  let val = 0;
+  let amp = 0.52;
+  let freq = 1.65;
+  for (let i = 0; i < 4; i++) {
+    val += amp * noise3(nx * freq + 3.1, ny * freq + 1.7, nz * freq + 4.9);
+    freq *= 2.1;
+    amp *= 0.48;
+  }
+  return val;
+}
+
 export function getEarthTexture() {
-  const key = 'earth';
+  const key = 'earth_fbm_v2';
   if (cache.has(key)) return cache.get(key);
 
-  const tex = makeCanvas(512, (ctx, s) => {
-    // Océano profundo con gradiente
-    const grad = ctx.createLinearGradient(0, 0, 0, s);
-    grad.addColorStop(0, '#1b4965');
-    grad.addColorStop(0.5, '#145da0');
-    grad.addColorStop(1, '#1b4965');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, s, s);
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
 
-    // Continentes bien definidos con borde costero claro, tierra seca y vegetación densa
-    const continents = [
-      [115, 165, 56, 82, -0.2],
-      [148, 295, 40, 68, 0.15],
-      [280, 150, 74, 62, 0.1],
-      [315, 255, 48, 60, -0.15],
-      [415, 195, 58, 52, 0.25],
-      [432, 325, 36, 28, 0.1]
-    ];
+  for (let py = 0; py < size; py++) {
+    const theta = (py / size) * Math.PI;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    for (let px = 0; px < size; px++) {
+      const phi = (px / size) * Math.PI * 2;
+      const nx = -Math.cos(phi) * sinT;
+      const ny = cosT;
+      const nz = Math.sin(phi) * sinT;
+      const elev = getEarthElevation(nx, ny, nz);
 
-    continents.forEach(([cx, cy, rx, ry, rot]) => {
-      // Borde costero arenoso / tierra seca
-      ctx.fillStyle = '#c2a878';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx + 5, ry + 5, rot, 0, Math.PI * 2);
-      ctx.fill();
+      let r, g, b;
+      if (elev < 0.45) {
+        r = 14; g = 68; b = 112;
+      } else if (elev < 0.50) {
+        const t = (elev - 0.45) / 0.05;
+        r = 14 + t * 22; g = 68 + t * 64; b = 112 + t * 52;
+      } else if (elev < 0.535) {
+        r = 205; g = 180; b = 128;
+      } else if (elev < 0.68) {
+        const t = (elev - 0.535) / 0.145;
+        r = 74 - t * 32; g = 148 - t * 44; b = 76 - t * 22;
+      } else if (elev < 0.78) {
+        const t = (elev - 0.68) / 0.10;
+        r = 122 + t * 24; g = 104 + t * 12; b = 74 + t * 24;
+      } else {
+        r = 236; g = 242; b = 248;
+      }
 
-      // Masa continental verde base
-      ctx.fillStyle = '#2d6a4f';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
-      ctx.fill();
+      const idx = (py * size + px) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
-      // Zonas de vegetación exuberante
-      ctx.fillStyle = '#52b788';
-      ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.18, cy - ry * 0.12, rx * 0.55, ry * 0.52, rot, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Zonas áridas / cordilleras definidas
-      ctx.fillStyle = '#a98467';
-      ctx.beginPath();
-      ctx.ellipse(cx + rx * 0.25, cy + ry * 0.18, rx * 0.28, ry * 0.22, rot, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Casquetes polares
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, s, 22);
-    ctx.fillRect(0, s - 22, s, 22);
-  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   cache.set(key, tex);
   return tex;
 }

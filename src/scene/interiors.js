@@ -10,6 +10,7 @@ import {
   getStoneTexture,
   getOceanTexture,
   getEarthTexture,
+  getEarthElevation,
   getBookPageTexture
 } from './textures.js';
 
@@ -538,55 +539,83 @@ export function buildInteriorScene(stationId) {
         new THREE.SphereGeometry(3.12, 48, 48),
         new THREE.MeshStandardMaterial({ map: getOceanTexture(), roughness: 0.25, metalness: 0.15 })
       );
+      const landGeo = new THREE.SphereGeometry(3.12, 72, 72);
+      const lPos = landGeo.attributes.position;
+      for (let i = 0; i < lPos.count; i++) {
+        const vx = lPos.getX(i);
+        const vy = lPos.getY(i);
+        const vz = lPos.getZ(i);
+        const len = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
+        const nx = vx / len;
+        const ny = vy / len;
+        const nz = vz / len;
+        const elev = getEarthElevation(nx, ny, nz);
+        const r = elev > 0.50 ? 3.12 + (elev - 0.50) * 0.42 : 3.105;
+        lPos.setXYZ(i, nx * r, ny * r, nz * r);
+      }
+      landGeo.computeVertexNormals();
       const landLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.14, 48, 48),
-        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.45, metalness: 0.08 })
+        landGeo,
+        new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.55, metalness: 0.05 })
       );
       const cloudLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.26, 36, 36),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, roughness: 0.9 })
+        new THREE.SphereGeometry(3.32, 36, 36),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.20, roughness: 0.9 })
       );
 
-      // Día 3+: Tierra seca (cordilleras en relieve) y vegetación 3D detallada (tronco + copa frondosa)
+      // Día 3+: Tierra seca (cordilleras en relieve) y vegetación 3D estrictamente sobre tierra firme
       const miniForest = new THREE.Group();
       const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
       const leafMat = new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.75 });
       const leafLightMat = new THREE.MeshStandardMaterial({ color: '#52b788', roughness: 0.72 });
-      const mtnMat = new THREE.MeshStandardMaterial({ color: '#6c757d', roughness: 0.88 });
+      const mtnMat = new THREE.MeshStandardMaterial({ color: '#7c7870', roughness: 0.88 });
 
-      [
-        [0.4, 3.05, 0.7], [-1.1, 2.85, 0.8], [1.8, 2.1, 1.3],
-        [-2.1, 1.9, -1.2], [0.7, 2.1, -2.1], [-0.5, 2.4, 2.0]
-      ].forEach(([mx, my, mz]) => {
-        const mtn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 6), mtnMat);
-        const pos = new THREE.Vector3(mx, my, mz).normalize().multiplyScalar(3.15);
+      const landPoints = [];
+      const oceanPoints = [];
+      for (let i = 0; i < 360; i++) {
+        // Distribución uniforme de Fibonacci sobre la esfera
+        const y = 1 - (i / 359) * 2;
+        const rSlice = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = i * 2.39996323;
+        const nx = Math.cos(theta) * rSlice;
+        const ny = y;
+        const nz = Math.sin(theta) * rSlice;
+        const elev = getEarthElevation(nx, ny, nz);
+        if (elev > 0.545) {
+          landPoints.push({ nx, ny, nz, elev });
+        } else if (elev < 0.46) {
+          oceanPoints.push({ nx, ny, nz, elev });
+        }
+      }
+
+      // Colocar montañas solo en zonas altas de tierra firme (elev > 0.67)
+      landPoints.filter((p) => p.elev > 0.67).slice(0, 12).forEach(({ nx, ny, nz, elev }) => {
+        const mtn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 6), mtnMat);
+        const rSurf = 3.12 + (elev - 0.50) * 0.42;
+        const pos = new THREE.Vector3(nx, ny, nz).multiplyScalar(rSurf + 0.14);
         mtn.position.copy(pos);
-        mtn.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        mtn.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny, nz));
         miniForest.add(mtn);
       });
 
-      [
-        [0, 3.16, 0.4], [0.8, 3.02, 0.7], [-0.9, 2.98, 0.5],
-        [1.9, 2.2, 1.1], [-2.0, 2.1, -1.0], [0.5, 2.3, 2.0],
-        [-0.6, 2.4, -1.9], [2.6, 1.1, -1.2], [-2.5, 1.2, 1.4],
-        [1.2, 2.7, -0.9], [-1.4, 2.6, 1.1], [2.4, -0.6, 1.8],
-        [-2.2, -0.8, -1.9], [0.9, -2.5, 1.5], [-1.1, -2.4, -1.6]
-      ].forEach(([tx, ty, tz], idx) => {
+      // Colocar árboles estrictamente sobre tierra firme verde (0.545 < elev < 0.68)
+      landPoints.filter((p) => p.elev > 0.545 && p.elev <= 0.68).slice(0, 22).forEach(({ nx, ny, nz, elev }, idx) => {
         const tGroup = new THREE.Group();
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.22, 6), trunkMat);
         trunk.position.y = 0.11;
-        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15, 0), idx % 2 === 0 ? leafMat : leafLightMat);
-        crown1.position.y = 0.26;
-        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), leafLightMat);
-        crown2.position.set(0.06, 0.34, 0.04);
+        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), idx % 2 === 0 ? leafMat : leafLightMat);
+        crown1.position.y = 0.25;
+        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.10, 0), leafLightMat);
+        crown2.position.set(0.05, 0.32, 0.04);
         tGroup.add(trunk, crown1, crown2);
-        const pos = new THREE.Vector3(tx, ty, tz).normalize().multiplyScalar(3.14);
+        const rSurf = 3.12 + (elev - 0.50) * 0.42;
+        const pos = new THREE.Vector3(nx, ny, nz).multiplyScalar(rSurf);
         tGroup.position.copy(pos);
-        tGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        tGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny, nz));
         miniForest.add(tGroup);
       });
 
-      // Día 5+: Peces en los océanos, aves en el cielo y animales sobre la tierra
+      // Día 5+: Peces en el océano, aves en el cielo y animales estrictamente sobre tierra firme
       const creaturesGroup = new THREE.Group();
       const creationBirds = [];
       const creationFish = [];
@@ -600,34 +629,34 @@ export function buildInteriorScene(stationId) {
         const wR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.07), birdMat);
         wR.position.x = 0.09;
         b.add(body, wL, wR);
-        b.userData = { wL, wR, angle: (i / 8) * Math.PI * 2, lat: ((i % 3) - 1) * 0.45, radius: 3.62 + (i % 2) * 0.14 };
+        b.userData = { wL, wR, angle: (i / 8) * Math.PI * 2, lat: ((i % 3) - 1) * 0.45, radius: 3.65 + (i % 2) * 0.14 };
         creaturesGroup.add(b);
         creationBirds.push(b);
       }
 
-      const fishMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45 });
-      for (let i = 0; i < 10; i++) {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), fishMat);
-        f.rotation.x = Math.PI / 2;
-        f.userData = { angle: (i / 10) * Math.PI * 2, lat: ((i % 5) - 2) * 0.25, radius: 3.19 };
+      const fishMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.55 });
+      oceanPoints.slice(0, 12).forEach(({ nx, ny, nz }, i) => {
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), fishMat);
+        const dir = new THREE.Vector3(nx, ny, nz);
+        f.position.copy(dir.clone().multiplyScalar(3.15));
+        f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-nz, 0, nx).normalize());
+        f.userData = { baseDir: dir, phase: i * 0.7 };
         creaturesGroup.add(f);
         creationFish.push(f);
-      }
+      });
 
       const animalMat = new THREE.MeshStandardMaterial({ color: '#d4a373', roughness: 0.8 });
-      [
-        [0.4, 3.0, -0.6], [-1.3, 2.7, 0.9], [2.1, 1.8, 1.4], [-2.2, 1.6, -1.5], [1.4, -2.2, 1.6]
-      ].forEach(([ax, ay, az]) => {
+      landPoints.filter((p) => p.elev > 0.55 && p.elev < 0.67).slice(22, 30).forEach(({ nx, ny, nz, elev }) => {
         const a = new THREE.Group();
-        const ab = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), animalMat);
+        const ab = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), animalMat);
         ab.scale.set(0.8, 0.8, 1.4);
-        ab.position.y = 0.10;
-        const ah = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), animalMat);
-        ah.position.set(0, 0.18, 0.10);
+        ab.position.y = 0.09;
+        const ah = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), animalMat);
+        ah.position.set(0, 0.17, 0.09);
         a.add(ab, ah);
-        const pos = new THREE.Vector3(ax, ay, az).normalize().multiplyScalar(3.15);
-        a.position.copy(pos);
-        a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        const rSurf = 3.12 + (elev - 0.50) * 0.42;
+        a.position.copy(new THREE.Vector3(nx, ny, nz).multiplyScalar(rSurf));
+        a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, ny, nz));
         creaturesGroup.add(a);
       });
 
@@ -781,14 +810,13 @@ export function buildInteriorScene(stationId) {
             b.userData.wR.rotation.z = -flap;
           });
           creationFish.forEach((f) => {
-            const a = f.userData.angle - t * 0.38;
-            const r = f.userData.radius;
-            f.position.set(
-              Math.cos(a) * Math.cos(f.userData.lat) * r,
-              Math.sin(f.userData.lat) * r,
-              Math.sin(a) * Math.cos(f.userData.lat) * r
-            );
-            f.lookAt(0, 0, 0);
+            const { baseDir, phase } = f.userData;
+            const swim = Math.sin(t * 1.4 + phase) * 0.08;
+            const p = baseDir.clone();
+            p.x += swim * -baseDir.z;
+            p.z += swim * baseDir.x;
+            p.normalize().multiplyScalar(3.15);
+            f.position.copy(p);
           });
         }
       });
