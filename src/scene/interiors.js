@@ -834,7 +834,7 @@ export function buildInteriorScene(stationId) {
       lion.rotation.y = -0.9;
 
       const tiger = makeTiger();
-      tiger.position.set(-3.2, getEdenTerrainHeight(-3.2, -5.8), -5.8);
+      tiger.position.set(-2.3, getEdenTerrainHeight(-2.3, 0.6), 0.6);
       tiger.rotation.y = 0.75;
 
       const zebra = makeZebra();
