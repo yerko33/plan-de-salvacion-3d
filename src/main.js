@@ -2,6 +2,7 @@ import './style.css';
 import { STATIONS, TOUR_SEQUENCE } from './data/planData.js';
 import { PlanScene } from './scene/planScene.js';
 import { AmbientAudio } from './ui/ambientAudio.js';
+import { TourNarrator } from './ui/tourNarrator.js';
 
 const container = document.getElementById('canvas-container');
 const inspectorPanel = document.getElementById('inspector-panel');
@@ -21,6 +22,10 @@ const timelineEl = document.getElementById('timeline');
 const btnTourPlay = document.getElementById('btn-tour-play');
 const btnTourPrev = document.getElementById('btn-tour-prev');
 const btnTourNext = document.getElementById('btn-tour-next');
+const btnTourVoice = document.getElementById('btn-tour-voice');
+const tourNarrationBar = document.getElementById('tour-narration-bar');
+const tourNarrationStage = document.getElementById('tour-narration-stage');
+const tourNarrationText = document.getElementById('tour-narration-text');
 
 // Elementos de Simulador de Albedrío
 const simCovenants = document.getElementById('sim-covenants');
@@ -31,9 +36,10 @@ const simOutcomeDesc = document.getElementById('sim-outcome-desc');
 const btnAnimateSoul = document.getElementById('btn-animate-soul');
 
 const ambientAudio = new AmbientAudio();
+const tourNarrator = new TourNarrator();
 let tourIndex = 0;
 let tourPlaying = false;
-let tourTimer = null;
+let tourRunId = 0;
 
 const btnExitInterior = document.getElementById('btn-exit-interior');
 const substepsBar = document.getElementById('substeps-bar');
@@ -156,11 +162,24 @@ TOUR_SEQUENCE.forEach((id, idx) => {
   timelineEl.appendChild(btn);
 });
 
-function goToTourStep(idx) {
+function showTourNarration(st, idx) {
+  if (!tourNarrationBar) return;
+  const desc = st.narration || `${st.title}. ${st.subtitle}.`;
+  tourNarrationStage.textContent = `Etapa ${idx + 1} de ${TOUR_SEQUENCE.length} • ${st.title}`;
+  tourNarrationText.textContent = desc;
+  tourNarrationBar.classList.remove('hidden-btn');
+  return desc;
+}
+
+function hideTourNarration() {
+  tourNarrationBar?.classList.add('hidden-btn');
+}
+
+async function goToTourStep(idx, { narrate = false, runId = tourRunId } = {}) {
   tourIndex = (idx + TOUR_SEQUENCE.length) % TOUR_SEQUENCE.length;
   const stId = TOUR_SEQUENCE[tourIndex];
   const st = STATIONS.find((s) => s.id === stId);
-  if (!st) return;
+  if (!st) return { cancelled: true };
   if (scene3D.isInsideStation) {
     scene3D.exitInterior();
     updateInteriorUI(false);
@@ -168,24 +187,40 @@ function goToTourStep(idx) {
   scene3D.focusStation(st.id);
   scene3D.setSoulAtStation(st.id);
   renderInspector(st);
+  const text = showTourNarration(st, tourIndex);
+
+  if (!narrate) return { cancelled: false };
+  const result = await tourNarrator.speak(st, text);
+  if (result.cancelled || runId !== tourRunId) return { cancelled: true };
+  return { cancelled: false };
 }
 
-function startTour() {
+async function startTour() {
+  tourRunId += 1;
+  const runId = tourRunId;
   tourPlaying = true;
   btnTourPlay.textContent = '⏸ Pausar Tour';
-  goToTourStep(tourIndex);
-  tourTimer = setInterval(() => {
-    goToTourStep(tourIndex + 1);
-  }, 6500);
+
+  let step = tourIndex;
+  while (tourPlaying && runId === tourRunId) {
+    const res = await goToTourStep(step, { narrate: true, runId });
+    if (res.cancelled || !tourPlaying || runId !== tourRunId) break;
+    await new Promise((r) => setTimeout(r, 900));
+    if (!tourPlaying || runId !== tourRunId) break;
+    step = (tourIndex + 1) % TOUR_SEQUENCE.length;
+    if (step === 0) {
+      stopTour();
+      break;
+    }
+  }
 }
 
 function stopTour() {
+  tourRunId += 1;
   tourPlaying = false;
   btnTourPlay.textContent = '▶ Tour Guiado';
-  if (tourTimer) {
-    clearInterval(tourTimer);
-    tourTimer = null;
-  }
+  tourNarrator.stop();
+  hideTourNarration();
 }
 
 btnTourPlay.addEventListener('click', () => {
@@ -195,12 +230,19 @@ btnTourPlay.addEventListener('click', () => {
 
 btnTourPrev.addEventListener('click', () => {
   stopTour();
-  goToTourStep(tourIndex - 1);
+  goToTourStep(tourIndex - 1, { narrate: true });
 });
 
 btnTourNext.addEventListener('click', () => {
   stopTour();
-  goToTourStep(tourIndex + 1);
+  goToTourStep(tourIndex + 1, { narrate: true });
+});
+
+btnTourVoice?.addEventListener('click', () => {
+  const nextMuted = !tourNarrator.muted;
+  tourNarrator.setMuted(nextMuted);
+  btnTourVoice.textContent = nextMuted ? '🔇 Voz' : '🔊 Voz';
+  btnTourVoice.classList.toggle('active', !nextMuted);
 });
 
 // Vistas rápidas

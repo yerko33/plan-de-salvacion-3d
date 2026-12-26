@@ -108,12 +108,22 @@
         <p id="substeps-desc" class="substeps-desc"></p>
       </div>
 
+      <!-- Subtítulo / Descripción breve durante el Tour Guiado -->
+      <div id="tour-narration-bar" class="tour-narration-bar glass hidden-btn" aria-live="polite">
+        <div class="tour-narration-meta">
+          <span id="tour-narration-stage" class="badge">Etapa 1 de 9</span>
+          <span class="tour-voice-tag">🎙️ Voz Puck</span>
+        </div>
+        <p id="tour-narration-text" class="tour-narration-text"></p>
+      </div>
+
       <!-- Barra inferior: Tour Guiado y Línea de Tiempo -->
       <footer class="bottom-bar glass">
         <div class="tour-controls">
           <button id="btn-tour-prev" class="btn" title="Etapa anterior">◀</button>
           <button id="btn-tour-play" class="btn btn-primary">▶ Tour Guiado</button>
           <button id="btn-tour-next" class="btn" title="Siguiente etapa">▶</button>
+          <button id="btn-tour-voice" class="btn active" title="Activar o silenciar narración del tour">🔊 Voz</button>
         </div>
 
         <div id="timeline" class="timeline" aria-label="Etapas del Plan de Salvación"></div>

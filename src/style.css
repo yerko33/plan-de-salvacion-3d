@@ -417,6 +417,40 @@ body,
   line-height: 1.4;
 }
 
+.tour-narration-bar {
+  position: absolute;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  border-radius: 14px;
+  padding: 10px 16px;
+  width: min(680px, calc(100% - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tour-narration-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-voice-tag {
+  font-size: 11.5px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tour-narration-text {
+  font-size: 13px;
+  color: #f1f5f9;
+  line-height: 1.45;
+  margin: 0;
+}
+
 /* Barra inferior */
 .bottom-bar {
   position: absolute;

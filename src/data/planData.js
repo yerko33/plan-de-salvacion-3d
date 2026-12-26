@@ -18,6 +18,8 @@ export const STATIONS = [
     lookAt: [-56, 8, 0],
     labelSide: 'top',
     radius: 3.4,
+    narration:
+      'Vida Preterrenal. Antes de nacer en la tierra vivíamos como espíritus en la presencia de nuestro Padre Celestial. En el Concilio en los Cielos aceptamos Su plan de felicidad y Jesucristo fue escogido como nuestro Salvador.',
     summary:
       'Antes de nacer en la tierra vivíamos como hijos e hijas espirituales en la presencia de nuestro Padre Celestial. En el Concilio en los Cielos, Dios presentó Su plan de felicidad para que obtuviéramos un cuerpo físico, fuéramos probados y llegáramos a ser como Él. Jesucristo (Jehová) fue escogido como nuestro Salvador para cumplir la voluntad del Padre y preservar nuestro albedrío.',
     keyPoints: [
@@ -82,6 +84,8 @@ export const STATIONS = [
     lookAt: [-39, 6, -2],
     labelSide: 'top',
     radius: 2.6,
+    narration:
+      'La Creación. Bajo la dirección del Padre Celestial, Jesucristo creó los cielos y la tierra como un hogar temporal. Aquí los hijos de Dios vendrían a obtener un cuerpo físico y aprender por experiencia.',
     summary:
       'Bajo la dirección del Padre Celestial, Jesucristo creó los cielos y la tierra. Todo fue organizado con amor para proveer un hogar físico donde los hijos espirituales de Dios pudieran nacer, aprender por experiencia y demostrar su fidelidad.',
     keyPoints: [
@@ -112,6 +116,8 @@ export const STATIONS = [
     lookAt: [-26, -3, 3],
     labelSide: 'bottom',
     radius: 2.2,
+    narration:
+      'La Caída de Adán y Eva. En el Jardín de Edén, Adán y Eva dieron el paso necesario hacia la vida mortal al participar del fruto prohibido. Así comenzó la familia humana con la libertad de escoger entre el bien y el mal.',
     summary:
       'En el Jardín de Edén, Adán y Eva vivían en un estado de inocencia sin conocer el gozo ni la tristeza ni poder tener hijos. Al participar del fruto prohibido, dieron un paso necesario y providencial que dio inicio a la mortalidad. La Caída introdujo la muerte física y la muerte espiritual, pero abrió la puerta a la posteridad y al progreso eterno.',
     keyPoints: [
@@ -147,6 +153,8 @@ export const STATIONS = [
     lookAt: [-13, 5, -1],
     labelSide: 'top',
     radius: 2.3,
+    narration:
+      'El Velo del Olvido. Al nacer en la tierra, un velo cubre nuestra memoria de la vida preterrenal. Esto nos permite caminar por la fe, escuchar la voz del Espíritu y demostrar nuestra fidelidad.',
     summary:
       'Al nacer en la tierra, un velo cubre nuestra memoria de la vida preterrenal. Este olvido es parte esencial del plan para que caminemos por la fe y ejerzamos nuestro albedrío con autenticidad, aprendiendo a discernir la voz del Espíritu Santo.',
     keyPoints: [
@@ -176,6 +184,8 @@ export const STATIONS = [
     lookAt: [0, -2, 2],
     labelSide: 'bottom',
     radius: 3.2,
+    narration:
+      'La Vida Terrenal. En esta etapa de probación aprendemos, formamos familias y seguimos la Doctrina de Cristo. Mediante la fe, el arrepentimiento, el bautismo, el don del Espíritu Santo y los convenios del templo nos preparamos para volver a Dios.',
     summary:
       'La vida mortal es una etapa de aprendizaje, pruebas, alegría y oposición. Aquí recibimos un cuerpo físico, formamos familias y somos invitados a seguir la Doctrina de Cristo: tener fe en Él, arrepentirnos, ser bautizados por inmersión, recibir el don del Espíritu Santo, perseverar hasta el fin y hacer convenios sagrados en el templo.',
     keyPoints: [
@@ -210,6 +220,8 @@ export const STATIONS = [
     lookAt: [13, 10, -2],
     labelSide: 'top',
     radius: 3.6,
+    narration:
+      'La Expiación de Jesucristo. Es el centro mismo del Plan de Salvación. Por medio de Su sacrificio en Getsemaní y en la cruz, Jesucristo venció la muerte física y espiritual para redimirnos.',
     summary:
       'La Expiación de Jesucristo —Su sufrimiento en Getsemaní, Su muerte en la cruz y Su gloriosa resurrección— es el corazón mismo del Plan de Salvación. Ningún ser humano podría vencer por sí solo la muerte ni el pecado. Cristo pagó el precio infinito para darnos resurrección universal y perdón mediante el arrepentimiento.',
     keyPoints: [
@@ -244,6 +256,8 @@ export const STATIONS = [
     lookAt: [25, 4, -3],
     labelSide: 'top',
     radius: 2.4,
+    narration:
+      'Paraíso Espiritual. Al morir, el espíritu pasa al mundo de los espíritus. Los justos descansan en paz y gozo, y desde allí se organiza la predicación del Evangelio a quienes lo necesitan.',
     summary:
       'Al morir físicamente, el espíritu se separa temporalmente del cuerpo y entra al mundo de los espíritus. Quienes fueron fieles y guardaron sus convenios entran al Paraíso espiritual: un estado de descanso, paz y gozo, libre de penas y aflicciones, donde además se organiza la predicación del Evangelio a los espíritus en prisión.',
     keyPoints: [
@@ -278,6 +292,8 @@ export const STATIONS = [
     lookAt: [25, -7, 3],
     labelSide: 'bottom',
     radius: 2.2,
+    narration:
+      'La Caída de Adán y Eva. En el Jardín de Edén, Adán y Eva dieron el paso necesario hacia la vida mortal al participar del fruto prohibido. Así comenzó la familia humana con la libertad de escoger entre el bien y el mal.',
     summary:
       'Quienes murieron sin el conocimiento del Evangelio o sin haberse arrepentido van a un estado de espera llamado prisión espiritual. Gracias a la misericordia de Dios, allí se les predica el Evangelio de Jesucristo para que puedan aceptarlo, arrepentirse y recibir las ordenanzas salvadoras efectuadas vicariamente por ellos en los templos.',
     keyPoints: [
@@ -307,6 +323,8 @@ export const STATIONS = [
     lookAt: [38, 0, 0],
     labelSide: 'top',
     radius: 2.7,
+    narration:
+      'Resurrección y Juicio Final. Gracias a Jesucristo, toda persona resucitará con un cuerpo perfecto e inmortal. Luego compareceremos ante Él en el Juicio Final según nuestras obras y convenios.',
     summary:
       'Gracias a la victoria de Jesucristo sobre la muerte, todo ser humano que haya vivido en la tierra resucitará: su espíritu se reunirá para siempre con un cuerpo físico perfeccionado, inmortal y de carne y hueso. Luego compareceremos en el Juicio Final ante Jesucristo, donde seremos juzgados según nuestras obras, los deseos del corazón y los convenios.',
     keyPoints: [
@@ -340,6 +358,8 @@ export const STATIONS = [
     lookAt: [54, 12, -2],
     labelSide: 'top',
     radius: 3.3,
+    narration:
+      'Reino Celestial y Exaltación. Es la gloria más alta, semejante al fulgor del sol, en la presencia del Padre y del Hijo. Quienes guardan sus convenios hasta el fin heredan la vida eterna como familias para siempre.',
     summary:
       'Es el grado más alto de gloria, comparado con el fulgor del sol. Quienes heredan este reino recibieron el testimonio de Jesús, fueron valientes en Su causa, se bautizaron, recibieron el Espíritu Santo y perseveraron en la fe. Dentro del Reino Celestial existen tres grados (D. y C. 131); el más alto es la Exaltación o Vida Eterna, reservada para quienes entran en el nuevo y sempiterno convenio del matrimonio en el templo y viven eternamente como familias en la presencia de Dios.',
     keyPoints: [
