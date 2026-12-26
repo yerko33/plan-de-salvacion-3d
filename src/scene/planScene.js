@@ -116,6 +116,23 @@ export class PlanScene {
     this.controls.minDistance = 7;
     this.controls.maxDistance = 120;
     this.controls.target.set(...CAMERA_PRESETS.overview.lookAt);
+
+    // Movimiento libre en todas direcciones con teclas W, A, S, D
+    this.keysPressed = new Set();
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
+        this.keysPressed.add(k);
+        this.camTransition.active = false;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keysPressed.delete(e.key.toLowerCase());
+    });
+    window.addEventListener('blur', () => {
+      this.keysPressed.clear();
+    });
   }
 
   initLights() {
@@ -732,6 +749,25 @@ export class PlanScene {
       this.interiorGroup.traverse((obj) => {
         obj.userData?.updateCharacter?.(elapsed, dt);
       });
+    }
+
+    // Desplazamiento con teclas W, A, S, D relativo a la orientación de la cámara
+    if (this.keysPressed && this.keysPressed.size > 0) {
+      const speed = (this.isInsideStation ? 8.5 : 24.0) * dt;
+      const forward = new THREE.Vector3();
+      this.camera.getWorldDirection(forward);
+      forward.y = 0;
+      if (forward.lengthSq() > 0.0001) forward.normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+      const move = new THREE.Vector3();
+      if (this.keysPressed.has('w')) move.addScaledVector(forward, speed);
+      if (this.keysPressed.has('s')) move.addScaledVector(forward, -speed);
+      if (this.keysPressed.has('d')) move.addScaledVector(right, speed);
+      if (this.keysPressed.has('a')) move.addScaledVector(right, -speed);
+
+      this.camera.position.add(move);
+      this.controls.target.add(move);
     }
 
     this.controls.update();
