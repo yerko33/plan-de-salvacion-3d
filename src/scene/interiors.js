@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
 import { loadAICharacter } from '../characters/AICharacter.js';
-import { buildProceduralEdenEnvironment } from './edenEnvironment.js';
+import { buildProceduralEdenEnvironment, createOrganicTree } from './edenEnvironment.js';
 import {
   getMarbleTexture,
   getGrassTexture,
@@ -643,15 +643,19 @@ export function buildInteriorScene(stationId) {
         root.add(step);
       }
 
-      const knowledgeTree = createDetailedTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.5 });
+      const knowledgeTree = createOrganicTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.45, timeUniform: edenEnv.timeUniform });
       knowledgeTree.position.set(-2.6, 0, -2.8);
-      const lifeTree = createDetailedTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.6 });
+      const lifeTree = createOrganicTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.55, timeUniform: edenEnv.timeUniform });
       lifeTree.position.set(3.4, 0, -3.5);
-      const bg1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.2 });
+      const bg1 = createOrganicTree({ foliageColor: '#2d6a4f', scale: 1.25, timeUniform: edenEnv.timeUniform });
       bg1.position.set(7.5, 0, 2);
-      const bg2 = createDetailedTree({ foliageColor: '#52b788', scale: 1.1 });
+      const bg2 = createOrganicTree({ foliageColor: '#52b788', scale: 1.15, timeUniform: edenEnv.timeUniform });
       bg2.position.set(-9.5, 0, -3.5);
-      root.add(knowledgeTree, lifeTree, bg1, bg2);
+      const bg3 = createOrganicTree({ foliageColor: '#3a7d44', scale: 1.35, timeUniform: edenEnv.timeUniform });
+      bg3.position.set(8.8, 0, -6.5);
+      const bg4 = createOrganicTree({ foliageColor: '#4a8b4e', scale: 1.2, timeUniform: edenEnv.timeUniform });
+      bg4.position.set(-10.5, 0, 4.5);
+      root.add(knowledgeTree, lifeTree, bg1, bg2, bg3, bg4);
 
       // Flores y arbustos
       const flowerColors = ['#ffb703', '#fb8500', '#ffafcc', '#fde4cf'];

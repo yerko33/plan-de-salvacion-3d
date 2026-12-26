@@ -115,25 +115,31 @@ export function buildProceduralEdenEnvironment() {
   terrain.receiveShadow = true;
   group.add(terrain);
 
-  // 2. Shader GLSL de Agua (río sinuoso + laguna + cascada)
+  // 2. Shader GLSL de Agua (río ribbon sinuoso + cascada con Fresnel, destellos solares y espuma)
   const waterShaderMat = new THREE.ShaderMaterial({
     transparent: true,
+    side: THREE.DoubleSide,
     uniforms: {
       uTime: uniforms.uTime,
-      uDeepColor: { value: new THREE.Color('#0c4a6e') },
+      uDeepColor: { value: new THREE.Color('#075985') },
       uShallowColor: { value: new THREE.Color('#38bdf8') },
-      uFoamColor: { value: new THREE.Color('#f0f9ff') }
+      uSkyColor: { value: new THREE.Color('#e0f2fe') },
+      uSunColor: { value: new THREE.Color('#fef08a') },
+      uFoamColor: { value: new THREE.Color('#f8fafc') }
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       varying vec2 vUv;
       varying vec3 vWorldPos;
+      varying vec3 vNormalW;
       void main() {
         vUv = uv;
         vec3 pos = position;
-        pos.y += sin(pos.x * 2.4 + uTime * 2.2) * 0.018 + cos(pos.z * 2.8 - uTime * 1.9) * 0.018;
+        float w = sin(pos.x * 3.0 + uTime * 2.4) * 0.02 + cos(pos.z * 3.2 - uTime * 2.1) * 0.02;
+        pos.y += w;
         vec4 wp = modelMatrix * vec4(pos, 1.0);
         vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -141,50 +147,120 @@ export function buildProceduralEdenEnvironment() {
       uniform float uTime;
       uniform vec3 uDeepColor;
       uniform vec3 uShallowColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uSunColor;
       uniform vec3 uFoamColor;
       varying vec2 vUv;
       varying vec3 vWorldPos;
+      varying vec3 vNormalW;
 
       float wave(vec2 p) {
-        return sin(p.x * 4.5 + uTime * 2.6) * cos(p.y * 5.2 - uTime * 3.1);
+        return sin(p.x * 5.2 + uTime * 2.8) * cos(p.y * 5.8 - uTime * 3.4);
       }
 
       void main() {
-        float w1 = wave(vWorldPos.xz * 0.9);
-        float w2 = wave(vWorldPos.xz * 1.7 + vec2(1.4, -2.1));
+        // Flujo direccional a lo largo del río / cascada
+        vec2 flowUv = vec2(vWorldPos.x * 1.1, vWorldPos.z * 1.1 - uTime * 0.85);
+        float w1 = wave(flowUv);
+        float w2 = wave(flowUv * 1.85 + vec2(1.7, -2.3));
         float ripple = 0.5 + 0.25 * (w1 + w2);
 
-        vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(ripple * 0.75 + 0.2, 0.0, 1.0));
+        // Normal perturbada para Fresnel y brillos del sol
+        vec3 N = normalize(vNormalW + vec3(w1 * 0.16, 0.0, w2 * 0.16));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
-        // Espuma cerca de los bordes y en la zona de caída de cascada
-        float edgeFoam = smoothstep(0.36, 0.5, abs(vUv.x - 0.5));
-        float cascadeFoam = smoothstep(-5.0, -7.2, vWorldPos.z) * 0.65;
-        float shimmer = pow(max(0.0, ripple), 6.0) * 0.45;
-        vec3 col = mix(baseCol, uFoamColor, clamp(edgeFoam * 0.6 + cascadeFoam + shimmer, 0.0, 0.92));
+        vec3 sunDir = normalize(vec3(0.6, 0.7, -0.4));
+        vec3 H = normalize(sunDir + V);
+        float spec = pow(max(dot(N, H), 0.0), 48.0);
 
-        gl_FragColor = vec4(col, 0.86);
+        vec3 waterCol = mix(uDeepColor, uShallowColor, clamp(ripple * 0.8 + 0.18, 0.0, 1.0));
+        waterCol = mix(waterCol, uSkyColor, clamp(fresnel * 0.65, 0.0, 0.75));
+        waterCol += uSunColor * spec * 0.55;
+
+        // Espuma en orillas y caída de cascada
+        float edgeFoam = smoothstep(0.37, 0.5, abs(vUv.x - 0.5));
+        float streak = 0.5 + 0.5 * sin(vUv.x * 38.0 + uTime * 2.0 + sin(vUv.y * 12.0 - uTime * 6.0));
+        float cascadeZone = smoothstep(-5.2, -7.4, vWorldPos.z);
+        float splashFoam = smoothstep(1.3, 0.0, abs(vWorldPos.z + 6.9)) * 0.72;
+        float foam = clamp(edgeFoam * 0.65 + cascadeZone * streak * 0.65 + splashFoam, 0.0, 0.94);
+
+        vec3 finalCol = mix(waterCol, uFoamColor, foam);
+        gl_FragColor = vec4(finalCol, 0.88);
       }
     `
   });
 
-  // Geometría del río siguiendo el cauce
-  const riverPts = [];
-  for (let z = -7.2; z <= 14.0; z += 0.8) {
-    riverPts.push(new THREE.Vector3(streamCenterX(z), -0.06, z));
+  // Cinta suave del río (ribbon mesh con UVs limpias de orilla a orilla)
+  const rLenSegs = 64;
+  const rWidSegs = 8;
+  const rVerts = [];
+  const rUvs = [];
+  const rIdx = [];
+  for (let i = 0; i <= rLenSegs; i++) {
+    const t = i / rLenSegs;
+    const z = -7.2 + t * 21.2;
+    const cx = streamCenterX(z);
+    // Laguna más ancha cerca de z = 1.2
+    const pondBulge = Math.exp(-Math.pow((z - 1.2) / 3.2, 2)) * 1.65;
+    const halfW = 1.35 + pondBulge;
+    for (let j = 0; j <= rWidSegs; j++) {
+      const u = j / rWidSegs;
+      const x = cx + (u - 0.5) * 2 * halfW;
+      rVerts.push(x, -0.02, z);
+      rUvs.push(u, t * 4.0);
+    }
   }
-  const riverCurve = new THREE.CatmullRomCurve3(riverPts);
-  const riverGeo = new THREE.TubeGeometry(riverCurve, 56, 1.45, 8, false);
-  riverGeo.scale(1.0, 0.05, 1.0);
+  for (let i = 0; i < rLenSegs; i++) {
+    for (let j = 0; j < rWidSegs; j++) {
+      const a = i * (rWidSegs + 1) + j;
+      const b = a + 1;
+      const c = a + (rWidSegs + 1);
+      const d = c + 1;
+      rIdx.push(a, c, b, b, c, d);
+    }
+  }
+  const riverGeo = new THREE.BufferGeometry();
+  riverGeo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
+  riverGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvs, 2));
+  riverGeo.setIndex(rIdx);
+  riverGeo.computeVertexNormals();
   const riverMesh = new THREE.Mesh(riverGeo, waterShaderMat);
-  riverMesh.position.y = 0.02;
   group.add(riverMesh);
 
-  // Cascada cayendo desde z=-9.5 hacia z=-7.2
-  const fallGeo = new THREE.PlaneGeometry(2.6, 3.6, 16, 16);
+  // Cascada curva cayendo desde z=-9.4 hacia z=-7.2
+  const fallGeo = new THREE.PlaneGeometry(2.8, 3.8, 20, 20);
+  const fPos = fallGeo.attributes.position;
+  for (let i = 0; i < fPos.count; i++) {
+    const fy = fPos.getY(i);
+    const curveZ = Math.pow(Math.max(0, 1.9 - fy) / 3.8, 1.6) * 1.1;
+    fPos.setZ(i, curveZ);
+  }
+  fallGeo.computeVertexNormals();
   const fallMesh = new THREE.Mesh(fallGeo, waterShaderMat);
-  fallMesh.position.set(streamCenterX(-7.5), 1.45, -7.8);
-  fallMesh.rotation.x = -0.35;
+  fallMesh.position.set(streamCenterX(-7.6), 1.45, -8.3);
   group.add(fallMesh);
+
+  // Bruma / espuma de cascada en la base (partículas suaves)
+  const mistCount = 120;
+  const mistPos = new Float32Array(mistCount * 3);
+  const fallX = streamCenterX(-7.1);
+  for (let i = 0; i < mistCount; i++) {
+    mistPos[i * 3] = fallX + (hash2(i, 41.2) - 0.5) * 3.0;
+    mistPos[i * 3 + 1] = 0.05 + hash2(i, 52.3) * 1.1;
+    mistPos[i * 3 + 2] = -7.0 + (hash2(i, 63.4) - 0.5) * 1.6;
+  }
+  const mistGeo = new THREE.BufferGeometry();
+  mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+  const mistMat = new THREE.PointsMaterial({
+    color: '#f0f9ff',
+    size: 0.28,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false
+  });
+  const mistPts = new THREE.Points(mistGeo, mistMat);
+  group.add(mistPts);
 
   // 3. Rocas orgánicas desplazadas con ruido a lo largo de la orilla y cascada
   const rockMat = new THREE.MeshStandardMaterial({
@@ -315,7 +391,157 @@ export function buildProceduralEdenEnvironment() {
     uniforms.uTime.value = t;
     fireflies.rotation.y = t * 0.025;
     fireflies.position.y = Math.sin(t * 0.8) * 0.15;
+    mistPts.position.y = Math.sin(t * 2.2) * 0.08;
   };
 
-  return { group, update };
+  return { group, update, timeUniform: uniforms.uTime };
+}
+
+/**
+ * Crea un árbol orgánico realista en Three.js con tronco sinuoso, raíces,
+ * 5 ramas curvadas y copa instanciada de cientos de racimos de hojas con variación tonal.
+ */
+export function createOrganicTree({
+  trunkColor = '#4a3525',
+  foliageColor = '#2d6a4f',
+  fruitColor = null,
+  scale = 1,
+  timeUniform = null
+} = {}) {
+  const tree = new THREE.Group();
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: getStoneTexture(trunkColor, '#2f1f14'),
+    roughness: 0.92
+  });
+
+  // Tronco principal sinuoso
+  const trunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.06, 0.8, 0.04),
+    new THREE.Vector3(-0.04, 1.7, -0.03),
+    new THREE.Vector3(0.02, 2.5, 0.02)
+  ]);
+  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, 0.22, 10, false);
+  // Ensanchar base y afinar hacia la copa
+  const tPos = trunkGeo.attributes.position;
+  for (let i = 0; i < tPos.count; i++) {
+    const py = tPos.getY(i);
+    const taper = Math.max(0.45, 1.35 - (py / 2.5) * 0.78);
+    tPos.setX(i, tPos.getX(i) * taper);
+    tPos.setZ(i, tPos.getZ(i) * taper);
+  }
+  trunkGeo.computeVertexNormals();
+  const trunk = new THREE.Mesh(trunkGeo, barkMat);
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  tree.add(trunk);
+
+  // Raíces en la base
+  for (let r = 0; r < 4; r++) {
+    const ang = (r / 4) * Math.PI * 2 + 0.3;
+    const rootCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(ang) * 0.14, 0.45, Math.sin(ang) * 0.14),
+      new THREE.Vector3(Math.cos(ang) * 0.36, 0.12, Math.sin(ang) * 0.36),
+      new THREE.Vector3(Math.cos(ang) * 0.52, -0.04, Math.sin(ang) * 0.52)
+    ]);
+    const rMesh = new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 6, 0.075, 6, false), barkMat);
+    rMesh.castShadow = true;
+    tree.add(rMesh);
+  }
+
+  // 5 Ramas principales curvadas hacia afuera
+  const branchTips = [];
+  for (let b = 0; b < 5; b++) {
+    const ang = (b / 5) * Math.PI * 2 + 0.2;
+    const len = 1.05 + (b % 2) * 0.3;
+    const tip = new THREE.Vector3(Math.cos(ang) * len, 2.75 + (b % 2) * 0.35, Math.sin(ang) * len);
+    branchTips.push(tip);
+    const bCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.95 + (b % 2) * 0.15, 0),
+      new THREE.Vector3(tip.x * 0.5, 2.38, tip.z * 0.5),
+      tip
+    ]);
+    const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 8, 0.085, 7, false), barkMat);
+    bMesh.castShadow = true;
+    tree.add(bMesh);
+  }
+  branchTips.push(new THREE.Vector3(0, 3.25, 0));
+
+  // Copa densa de racimos de hojas instanciadas (140 racimos) con variación tonal y viento
+  const leafCount = 140;
+  const leafGeo = new THREE.DodecahedronGeometry(0.24, 0);
+  leafGeo.scale(1.25, 0.72, 1.15);
+  const baseCol = new THREE.Color(foliageColor);
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.76,
+    metalness: 0.02
+  });
+  if (timeUniform) {
+    leafMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = timeUniform;
+      shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        vec4 wInst = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        transformed.x += sin(uTime * 1.9 + wInst.y * 1.5 + wInst.x) * 0.045;
+        `
+      );
+    };
+  }
+
+  const foliageInst = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
+  foliageInst.castShadow = true;
+  foliageInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+  for (let i = 0; i < leafCount; i++) {
+    const center = branchTips[i % branchTips.length];
+    const rx = (hash2(i * 2.1, 1.3) - 0.5) * 1.35;
+    const ry = (hash2(i * 3.7, 2.9) - 0.4) * 0.85;
+    const rz = (hash2(i * 5.3, 4.1) - 0.5) * 1.35;
+    dummy.position.set(center.x + rx, center.y + ry, center.z + rz);
+    dummy.rotation.set(hash2(i, 6.1) * 2, hash2(i, 7.2) * 3, hash2(i, 8.3) * 2);
+    const s = 0.65 + hash2(i, 9.4) * 0.85;
+    dummy.scale.set(s, s, s);
+    dummy.updateMatrix();
+    foliageInst.setMatrixAt(i, dummy.matrix);
+
+    const hsl = {};
+    baseCol.getHSL(hsl);
+    cTmp.setHSL(
+      hsl.h + (hash2(i, 10.1) - 0.5) * 0.04,
+      THREE.MathUtils.clamp(hsl.s + (hash2(i, 11.2) - 0.5) * 0.15, 0.25, 0.85),
+      THREE.MathUtils.clamp(hsl.l + (ry > 0.15 ? 0.08 : -0.06), 0.16, 0.62)
+    );
+    foliageInst.setColorAt(i, cTmp);
+  }
+  foliageInst.instanceMatrix.needsUpdate = true;
+  if (foliageInst.instanceColor) foliageInst.instanceColor.needsUpdate = true;
+  tree.add(foliageInst);
+
+  if (fruitColor) {
+    const fMat = new THREE.MeshStandardMaterial({
+      color: fruitColor,
+      emissive: fruitColor,
+      emissiveIntensity: 0.45,
+      roughness: 0.3
+    });
+    for (let i = 0; i < 8; i++) {
+      const tip = branchTips[i % 5];
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), fMat);
+      fruit.position.set(
+        tip.x + (hash2(i, 15.1) - 0.5) * 0.7,
+        tip.y - 0.25 + (hash2(i, 16.2) - 0.5) * 0.3,
+        tip.z + (hash2(i, 17.3) - 0.5) * 0.7
+      );
+      tree.add(fruit);
+    }
+  }
+
+  tree.scale.setScalar(scale);
+  return tree;
 }
