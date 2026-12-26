@@ -484,7 +484,13 @@ export function buildInteriorScene(stationId) {
 
     case 'rebellion': {
       // Expulsión de Lucifer y sus seguidores por Dios hacia la tierra + ciudadela de Blender
-      loadStageGLB('models/stage_rebellion.glb', root);
+      loadStageGLB('models/stage_rebellion.glb', root, (stageClone) => {
+        stageClone.traverse((obj) => {
+          if (obj.name && (obj.name.includes('RebellionFloor') || obj.name.includes('Toroide'))) {
+            obj.visible = false;
+          }
+        });
+      });
       const topLight = new THREE.PointLight('#fff3b0', 4, 30);
       topLight.position.set(0, 11, -3);
       root.add(topLight);
