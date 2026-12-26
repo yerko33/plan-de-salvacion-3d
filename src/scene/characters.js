@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getFabricTexture } from './textures.js';
+import { normalizeAndEnhanceGLB, createCharacterUpdater } from '../characters/AICharacter.js';
 
 const MODEL_CACHE = new Map();
 let preloadPromise = null;
@@ -27,7 +28,8 @@ export function preloadCharacterModels() {
       loader.load(
         `${base}${relPath}`,
         (gltf) => {
-          MODEL_CACHE.set(key, gltf.scene);
+          normalizeAndEnhanceGLB(gltf.scene, { targetHeight: 1.75, enhanceMaterials: true });
+          MODEL_CACHE.set(key, { scene: gltf.scene, animations: gltf.animations || [] });
           resolve();
         },
         undefined,
@@ -55,8 +57,10 @@ function pickArchetype({ archetype, robeColor, hasBeard, hasLongHair, hasWings, 
 }
 
 function createFromBlenderGLB(archetype, opts) {
-  const template = MODEL_CACHE.get(archetype);
-  if (!template) return null;
+  const cached = MODEL_CACHE.get(archetype);
+  if (!cached) return null;
+  const template = cached.scene || cached;
+  const animations = cached.animations || [];
 
   const {
     robeColor,
@@ -169,6 +173,14 @@ function createFromBlenderGLB(archetype, opts) {
 
   group.scale.setScalar(scale);
 
+  const phase = Math.random() * Math.PI * 2;
+  const { update } = createCharacterUpdater(modelRoot, {
+    animations,
+    isSpirit,
+    phase
+  });
+  group.userData.updateCharacter = update;
+
   return {
     group,
     hipPivot,
@@ -179,7 +191,7 @@ function createFromBlenderGLB(archetype, opts) {
     leftLeg,
     rightLeg,
     head,
-    phase: Math.random() * Math.PI * 2
+    phase
   };
 }
 
@@ -508,6 +520,9 @@ export function createRealisticCharacter({
     fig.leftLeg = hydrated.leftLeg;
     fig.rightLeg = hydrated.rightLeg;
     fig.head = hydrated.head;
+    if (hydrated.group.userData.updateCharacter) {
+      fig.group.userData.updateCharacter = hydrated.group.userData.updateCharacter;
+    }
   });
 
   return fig;

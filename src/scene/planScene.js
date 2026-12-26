@@ -72,6 +72,7 @@ export class PlanScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.container.appendChild(this.renderer.domElement);
@@ -727,6 +728,9 @@ export class PlanScene {
       for (const fn of this.interiorAnimatables) {
         fn(elapsed, dt);
       }
+      this.interiorGroup.traverse((obj) => {
+        obj.userData?.updateCharacter?.(elapsed, dt);
+      });
     }
 
     this.controls.update();

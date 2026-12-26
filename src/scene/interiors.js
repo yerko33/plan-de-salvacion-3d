@@ -311,6 +311,7 @@ export function buildInteriorScene(stationId) {
   keyLight.shadow.camera.top = d;
   keyLight.shadow.camera.bottom = -d;
   keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.normalBias = 0.02;
   root.add(keyLight);
 
   switch (stationId) {
