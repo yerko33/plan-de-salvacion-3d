@@ -548,20 +548,22 @@ export function createRealisticCharacter({
   return fig;
 }
 
-/** Pose arrodillado orando */
+/** Pose arrodillado orando (rodillas en el suelo y manos juntas) */
 export function poseKneelPray(fig) {
   fig.skirt.visible = false;
   fig.hipPivot.position.y = 0.44;
-  fig.leftLeg.legPivot.rotation.x = -1.35;
-  fig.leftLeg.kneePivot.rotation.x = 2.4;
-  fig.rightLeg.legPivot.rotation.x = -1.35;
-  fig.rightLeg.kneePivot.rotation.x = 2.4;
-  fig.torsoPivot.rotation.x = 0.25;
-  fig.leftArm.shoulder.rotation.set(-1.1, 0, 0.25);
-  fig.leftArm.elbow.rotation.x = -1.2;
-  fig.rightArm.shoulder.rotation.set(-1.1, 0, -0.25);
-  fig.rightArm.elbow.rotation.x = -1.2;
-  fig.head.rotation.x = 0.35;
+  // Muslos hacia abajo para apoyar las rodillas en el suelo; pantorrillas dobladas hacia atrás
+  fig.leftLeg.legPivot.rotation.x = 0.08;
+  fig.leftLeg.kneePivot.rotation.x = 1.52;
+  fig.rightLeg.legPivot.rotation.x = 0.08;
+  fig.rightLeg.kneePivot.rotation.x = 1.52;
+  fig.torsoPivot.rotation.x = 0.18;
+  // Brazos y manos juntas frente al pecho en oración
+  fig.leftArm.shoulder.rotation.set(-0.95, 0.25, -0.34);
+  fig.leftArm.elbow.rotation.set(-1.35, 0, -0.22);
+  fig.rightArm.shoulder.rotation.set(-0.95, -0.25, 0.34);
+  fig.rightArm.elbow.rotation.set(-1.35, 0, 0.22);
+  fig.head.rotation.x = 0.28;
 }
 
 /** Pose sentado */

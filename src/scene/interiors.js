@@ -1378,7 +1378,7 @@ export function buildInteriorScene(stationId) {
         col.position.set(px, 0.15, -1.6);
         bapGroup.add(col);
       });
-      // Bautizador mirando al frente: brazo derecho en escuadra, brazo izquierdo afirmando al candidato
+      // Bautizador de costado: brazo derecho en escuadra, brazo izquierdo extendido hacia adelante
       const baptizer = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#f8fafc',
@@ -1387,14 +1387,14 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.04,
         scale: 0.96
       });
-      baptizer.group.position.set(-0.35, 0.28, 0);
-      baptizer.group.rotation.y = 0;
-      baptizer.rightArm.shoulder.rotation.set(-1.35, 0, -0.25);
+      baptizer.group.position.set(-0.36, 0.28, 0);
+      baptizer.group.rotation.y = Math.PI / 2;
+      baptizer.rightArm.shoulder.rotation.set(-1.45, 0, 0);
       baptizer.rightArm.elbow.rotation.x = -1.55;
-      baptizer.leftArm.shoulder.rotation.set(-0.9, 0, -0.35);
-      baptizer.leftArm.elbow.rotation.x = -0.35;
+      baptizer.leftArm.shoulder.rotation.set(-1.35, 0, 0.10);
+      baptizer.leftArm.elbow.rotation.x = -0.15;
 
-      // Candidato de costado mirando al bautizador, afirmado del brazo izquierdo (no el alzado)
+      // Candidato de frente: brazo izquierdo sobre el brazo izquierdo del bautizador, mano derecha tapando su nariz
       const candidate = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#f8fafc',
@@ -1403,12 +1403,12 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.04,
         scale: 0.93
       });
-      candidate.group.position.set(0.34, 0.25, 0.05);
-      candidate.group.rotation.y = -Math.PI / 2;
-      candidate.rightArm.shoulder.rotation.set(-0.95, 0, 0.15);
-      candidate.rightArm.elbow.rotation.x = -0.65;
-      candidate.leftArm.shoulder.rotation.set(-0.85, 0, -0.15);
-      candidate.leftArm.elbow.rotation.x = -0.65;
+      candidate.group.position.set(0.32, 0.25, 0.12);
+      candidate.group.rotation.y = 0;
+      candidate.leftArm.shoulder.rotation.set(-1.05, 0, -0.45);
+      candidate.leftArm.elbow.rotation.x = -0.35;
+      candidate.rightArm.shoulder.rotation.set(-1.62, 0, 0.36);
+      candidate.rightArm.elbow.rotation.x = -1.68;
       bapGroup.add(bapPad, font, water, baptizer.group, candidate.group);
       root.add(bapGroup);
 
@@ -1434,7 +1434,7 @@ export function buildInteriorScene(stationId) {
       poseSit(seated);
       seated.group.position.set(0, 0.1, 0);
 
-      // Poseedores del sacerdocio completamente rectos (lookAt a y=0) con manos sobre la cabeza del sentado
+      // Poseedores del sacerdocio completamente rectos con manos sobre la cabeza del sentado
       const elder1 = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#1e293b',
@@ -1443,12 +1443,12 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.03,
         scale: 1.0
       });
-      elder1.group.position.set(-0.48, 0, -0.45);
+      elder1.group.position.set(-0.36, 0, -0.36);
       elder1.group.lookAt(0, 0, 0);
-      elder1.rightArm.shoulder.rotation.set(-1.32, 0, -0.18);
-      elder1.rightArm.elbow.rotation.x = -0.25;
-      elder1.leftArm.shoulder.rotation.set(-1.25, 0, 0.12);
-      elder1.leftArm.elbow.rotation.x = -0.25;
+      elder1.rightArm.shoulder.rotation.set(-1.42, 0, 0.18);
+      elder1.rightArm.elbow.rotation.x = -0.22;
+      elder1.leftArm.shoulder.rotation.set(-1.42, 0, -0.18);
+      elder1.leftArm.elbow.rotation.x = -0.22;
 
       const elder2 = createRealisticCharacter({
         archetype: 'male',
@@ -1458,12 +1458,12 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.03,
         scale: 1.0
       });
-      elder2.group.position.set(0.48, 0, -0.45);
+      elder2.group.position.set(0.36, 0, -0.36);
       elder2.group.lookAt(0, 0, 0);
-      elder2.leftArm.shoulder.rotation.set(-1.32, 0, 0.18);
-      elder2.leftArm.elbow.rotation.x = -0.25;
-      elder2.rightArm.shoulder.rotation.set(-1.25, 0, -0.12);
-      elder2.rightArm.elbow.rotation.x = -0.25;
+      elder2.leftArm.shoulder.rotation.set(-1.42, 0, -0.18);
+      elder2.leftArm.elbow.rotation.x = -0.22;
+      elder2.rightArm.shoulder.rotation.set(-1.42, 0, 0.18);
+      elder2.rightArm.elbow.rotation.x = -0.22;
 
       confirmGroup.add(chapelRug, chair, seated.group, elder1.group, elder2.group);
       root.add(confirmGroup);
