@@ -2177,7 +2177,7 @@ export function buildInteriorScene(stationId) {
       const teachers = [];
       [-2.8, 0, 2.8].forEach((x, idx) => {
         const teacher = createRealisticCharacter({
-          archetype: 'male',
+          anatomical: true,
           robeColor: '#ffffff',
           skinColor: '#eab696',
           hairColor: '#4a3525',
@@ -2203,7 +2203,7 @@ export function buildInteriorScene(stationId) {
         const px = Math.cos(a) * r;
         const pz = Math.sin(a) * r + 1.5;
         const fig = createRealisticCharacter({
-          archetype: i % 2 === 0 ? 'male' : 'female',
+          anatomical: true,
           robeColor: '#94a3b8',
           skinColor: '#d9a78c',
           hairColor: '#2c1e16',

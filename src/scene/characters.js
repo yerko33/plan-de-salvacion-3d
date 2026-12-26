@@ -215,6 +215,290 @@ function createFromBlenderGLB(archetype, opts) {
   };
 }
 
+function createAnatomicalCharacter({
+  robeColor = '#f1f5f9',
+  skinColor = '#eab696',
+  hairColor = '#3b281c',
+  sashColor = null,
+  emissive = '#ffe8a3',
+  emissiveIntensity = 0.12,
+  scale = 1,
+  opacity = 1,
+  isSpirit = false,
+  hasBeard = false,
+  hasLongHair = false,
+  gender = 'male'
+} = {}) {
+  const group = new THREE.Group();
+  const transparent = opacity < 1;
+  const isFemale = gender === 'female';
+
+  const robeMat = new THREE.MeshStandardMaterial({
+    color: robeColor,
+    map: isSpirit ? null : getFabricTexture(robeColor),
+    emissive,
+    emissiveIntensity,
+    roughness: 0.72,
+    metalness: 0.04,
+    transparent,
+    opacity
+  });
+  const pantsMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(robeColor).multiplyScalar(0.72),
+    map: isSpirit ? null : getFabricTexture(robeColor),
+    emissive,
+    emissiveIntensity: emissiveIntensity * 0.6,
+    roughness: 0.8,
+    transparent,
+    opacity
+  });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: skinColor,
+    emissive: '#3b1c0a',
+    emissiveIntensity: 0.05,
+    roughness: 0.44,
+    metalness: 0.02,
+    transparent,
+    opacity
+  });
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: hairColor,
+    roughness: 0.82,
+    transparent,
+    opacity
+  });
+
+  // Pelvis anatómica
+  const hipPivot = new THREE.Group();
+  hipPivot.position.y = 0.84;
+  group.add(hipPivot);
+
+  const pelvis = new THREE.Mesh(
+    new THREE.SphereGeometry(isFemale ? 0.155 : 0.15, 16, 12),
+    pantsMat
+  );
+  pelvis.scale.set(1.12, 0.75, 0.78);
+  hipPivot.add(pelvis);
+
+  // Túnica corta / camisa con caída vertical (sin cono hasta los pies)
+  const tunicPts = [
+    new THREE.Vector2(isFemale ? 0.175 : 0.165, -0.22),
+    new THREE.Vector2(isFemale ? 0.165 : 0.158, -0.10),
+    new THREE.Vector2(isFemale ? 0.145 : 0.145, 0.02)
+  ];
+  const skirt = new THREE.Mesh(new THREE.LatheGeometry(tunicPts, 20), robeMat);
+  skirt.scale.set(1.12, 1.0, 0.78);
+  hipPivot.add(skirt);
+
+  // Piernas anatómicas visibles (muslo curvo + rodilla + pantorrilla + pie)
+  const makeLeg = (side) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.095, -0.02, 0);
+
+    const thighPts = [
+      new THREE.Vector2(0.056, -0.40),
+      new THREE.Vector2(0.072, -0.22),
+      new THREE.Vector2(0.080, -0.04),
+      new THREE.Vector2(0.068, 0.02)
+    ];
+    const thigh = new THREE.Mesh(new THREE.LatheGeometry(thighPts, 14), pantsMat);
+    legPivot.add(thigh);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.y = -0.41;
+    legPivot.add(kneePivot);
+
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), pantsMat);
+    kneePivot.add(kneeCap);
+
+    const shinPts = [
+      new THREE.Vector2(0.038, -0.40),
+      new THREE.Vector2(0.050, -0.24),
+      new THREE.Vector2(0.058, -0.10),
+      new THREE.Vector2(0.052, 0.0)
+    ];
+    const shin = new THREE.Mesh(new THREE.LatheGeometry(shinPts, 14), pantsMat);
+    kneePivot.add(shin);
+
+    const foot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.082, 0.05, 0.17),
+      new THREE.MeshStandardMaterial({ color: '#3b281c', roughness: 0.75 })
+    );
+    foot.position.set(0, -0.40, 0.04);
+    kneePivot.add(foot);
+
+    hipPivot.add(legPivot);
+    return { legPivot, kneePivot };
+  };
+
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
+
+  // Torso anatómico con LatheGeometry (cintura marcada -> pecho -> hombros)
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.y = 0.02;
+  hipPivot.add(torsoPivot);
+
+  const torsoPts = isFemale
+    ? [
+        new THREE.Vector2(0.132, 0.0),
+        new THREE.Vector2(0.128, 0.12),
+        new THREE.Vector2(0.155, 0.28),
+        new THREE.Vector2(0.165, 0.42),
+        new THREE.Vector2(0.135, 0.50),
+        new THREE.Vector2(0.062, 0.54)
+      ]
+    : [
+        new THREE.Vector2(0.145, 0.0),
+        new THREE.Vector2(0.150, 0.14),
+        new THREE.Vector2(0.175, 0.30),
+        new THREE.Vector2(0.190, 0.43),
+        new THREE.Vector2(0.155, 0.50),
+        new THREE.Vector2(0.068, 0.54)
+      ];
+  const chest = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 22), robeMat);
+  chest.scale.set(1.12, 1.0, 0.72);
+  torsoPivot.add(chest);
+
+  if (sashColor) {
+    const belt = new THREE.Mesh(
+      new THREE.CylinderGeometry(isFemale ? 0.136 : 0.150, isFemale ? 0.136 : 0.150, 0.055, 20),
+      new THREE.MeshStandardMaterial({ color: sashColor, emissive: sashColor, emissiveIntensity: 0.25 })
+    );
+    belt.scale.set(1.12, 1.0, 0.74);
+    belt.position.y = 0.03;
+    torsoPivot.add(belt);
+  }
+
+  // Brazos anatómicos pegados al hombro
+  const makeArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * (isFemale ? 0.185 : 0.215), 0.44, 0);
+
+    const shSphere = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), robeMat);
+    shoulder.add(shSphere);
+
+    const upperPts = [
+      new THREE.Vector2(0.042, -0.26),
+      new THREE.Vector2(0.048, -0.14),
+      new THREE.Vector2(0.052, 0.0)
+    ];
+    const upperArm = new THREE.Mesh(new THREE.LatheGeometry(upperPts, 12), robeMat);
+    shoulder.add(upperArm);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.26;
+    shoulder.add(elbow);
+
+    const elCap = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 10), skinMat);
+    elbow.add(elCap);
+
+    const forePts = [
+      new THREE.Vector2(0.028, -0.23),
+      new THREE.Vector2(0.036, -0.12),
+      new THREE.Vector2(0.040, 0.0)
+    ];
+    const forearm = new THREE.Mesh(new THREE.LatheGeometry(forePts, 12), skinMat);
+    elbow.add(forearm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 10), skinMat);
+    hand.scale.set(0.75, 1.2, 0.55);
+    hand.position.y = -0.25;
+    elbow.add(hand);
+
+    torsoPivot.add(shoulder);
+    return { shoulder, elbow };
+  };
+
+  const leftArm = makeArm(1);
+  const rightArm = makeArm(-1);
+
+  // Cuello y cabeza proporcionada
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.12, 12), skinMat);
+  neck.position.y = 0.56;
+  torsoPivot.add(neck);
+
+  const head = new THREE.Group();
+  head.position.y = 0.71;
+  torsoPivot.add(head);
+
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.132, 20, 18), skinMat);
+  cranium.scale.set(0.86, 1.06, 0.94);
+  head.add(cranium);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.052, 6), skinMat);
+  nose.rotation.x = Math.PI / 2.2;
+  nose.position.set(0, -0.01, 0.13);
+  head.add(nose);
+
+  const eyeWMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+  const irisMat = new THREE.MeshBasicMaterial({ color: '#2b2d42' });
+  [-1, 1].forEach((side) => {
+    const eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), eyeWMat);
+    eyeW.scale.set(1.1, 0.75, 0.5);
+    eyeW.position.set(side * 0.042, 0.022, 0.114);
+    head.add(eyeW);
+
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 8), irisMat);
+    iris.position.set(side * 0.042, 0.022, 0.122);
+    head.add(iris);
+
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.009, 0.012), hairMat);
+    brow.position.set(side * 0.042, 0.048, 0.118);
+    head.add(brow);
+  });
+
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.040, 0.010, 0.012),
+    new THREE.MeshStandardMaterial({ color: '#a96b5e', roughness: 0.55 })
+  );
+  mouth.position.set(0, -0.055, 0.118);
+  head.add(mouth);
+
+  const hairTop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.140, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    hairMat
+  );
+  hairTop.scale.set(0.88, 1.06, 0.96);
+  hairTop.rotation.x = -0.22;
+  head.add(hairTop);
+
+  if (hasLongHair || isFemale) {
+    const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 14), hairMat);
+    hairBack.scale.set(0.95, 1.0, 0.55);
+    hairBack.position.set(0, -0.09, -0.085);
+    head.add(hairBack);
+  }
+
+  if (hasBeard) {
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.14, 12), hairMat);
+    beard.rotation.x = Math.PI;
+    beard.position.set(0, -0.095, 0.055);
+    head.add(beard);
+  }
+
+  group.scale.setScalar(scale);
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+  return {
+    group,
+    hipPivot,
+    torsoPivot,
+    skirt,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    head,
+    phase: Math.random() * Math.PI * 2
+  };
+}
+
 /**
  * Crea un personaje 3D articulado con rostro detallado (ojos, cejas, nariz, boca, cabello/barba),
  * torso, cadera, brazos con codos y piernas con rodillas para poses realistas.
@@ -222,6 +506,7 @@ function createFromBlenderGLB(archetype, opts) {
  */
 export function createRealisticCharacter({
   archetype: forcedArchetype = null,
+  anatomical = false,
   robeColor = '#f1f5f9',
   skinColor = '#eab696',
   hairColor = '#3b281c',
@@ -252,6 +537,9 @@ export function createRealisticCharacter({
     hasWings,
     gender
   };
+  if (anatomical) {
+    return createAnatomicalCharacter(opts);
+  }
   const archetype = pickArchetype(opts);
   const glbChar = createFromBlenderGLB(archetype, opts);
   if (glbChar) return glbChar;
