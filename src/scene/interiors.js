@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
+import { loadAICharacter } from '../characters/AICharacter.js';
 import {
   getMarbleTexture,
   getGrassTexture,
@@ -1079,11 +1080,12 @@ export function buildInteriorScene(stationId) {
         col.position.set(px, 0.15, -1.6);
         bapGroup.add(col);
       });
-      const baptizer = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.95 });
+      const baptizer = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.72 });
       baptizer.group.position.set(-0.45, 0.28, 0);
-      baptizer.rightArm.shoulder.rotation.x = -1.2;
-      const candidate = createRealisticCharacter({ robeColor: '#ffffff', scale: 0.92 });
+      baptizer.group.rotation.y = Math.PI / 2;
+      const candidate = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.66 });
       candidate.group.position.set(0.45, 0.22, 0);
+      candidate.group.rotation.y = -Math.PI / 2;
       bapGroup.add(bapPad, font, water, baptizer.group, candidate.group);
       root.add(bapGroup);
 
@@ -1156,7 +1158,7 @@ export function buildInteriorScene(stationId) {
         templeGroup.add(tree);
       });
 
-      const dad = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0 });
+      const dad = loadAICharacter('models/mortal_man_ai.glb', { targetHeight: 1.75 });
       const mom = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.96, gender: 'female', hasLongHair: true });
       const child = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 0.65 });
       templeGroup.add(tBase, tTower, tSpire, walkway, dad.group, mom.group, child.group);
