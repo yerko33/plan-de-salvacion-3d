@@ -1819,6 +1819,39 @@ export function buildInteriorScene(stationId) {
       // Vista 1 (al dar clic en un personaje): Escenario tipo Vida Preterrenal con Dios (izq) + Visión de la vida terrenal (der) + Letrero "Paraíso Espiritual" para volver.
       loadStageGLB('models/stage_spirit-paradise.glb', root);
 
+      // Helper para sincronizar clic 3D con los botones y la descripción de la barra inferior
+      const activateSubStep = (idx) => {
+        const btns = document.querySelectorAll('#substeps-buttons .timeline-item');
+        if (btns[idx]) {
+          btns[idx].click();
+        } else {
+          setSubStep(idx);
+        }
+      };
+
+      const makeSignMesh = (label, bgColor, width = 2.8) => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 144;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, 512, 144);
+        ctx.strokeStyle = '#ffd97d';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(8, 8, 496, 128);
+        ctx.fillStyle = '#fff8dc';
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 256, 74);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return new THREE.Mesh(
+          new THREE.BoxGeometry(width, 0.78, 0.12),
+          new THREE.MeshStandardMaterial({ map: tex, emissive: '#fff3b0', emissiveMap: tex, emissiveIntensity: 0.25 })
+        );
+      };
+
       // --- VISTA 0: JARDÍN DEL PARAÍSO ESPIRITUAL ---
       const gardenGroup = new THREE.Group();
       root.add(gardenGroup);
@@ -1927,7 +1960,7 @@ export function buildInteriorScene(stationId) {
         fig.group.lookAt(cfg.lookX, 0, cfg.lookZ);
         fig.group.traverse((obj) => {
           if (obj.isMesh) {
-            interactiveObjects.push({ mesh: obj, action: () => setSubStep(1) });
+            interactiveObjects.push({ mesh: obj, action: () => activateSubStep(1) });
           }
         });
         gardenGroup.add(fig.group);
@@ -2035,51 +2068,45 @@ export function buildInteriorScene(stationId) {
       memFamily.group.position.set(0.95, 1.43, -0.05);
       lifeReviewGroup.add(memGround, memHouse, memTree, memPath, memSelf.group, memFamily.group);
 
-      // Letrero 3D interactivo "← Paraíso Espiritual" para volver al jardín
-      const signCanvas = document.createElement('canvas');
-      signCanvas.width = 512;
-      signCanvas.height = 160;
-      const sCtx = signCanvas.getContext('2d');
-      sCtx.fillStyle = '#0f2e24';
-      sCtx.fillRect(0, 0, 512, 160);
-      sCtx.strokeStyle = '#ffd97d';
-      sCtx.lineWidth = 10;
-      sCtx.strokeRect(8, 8, 496, 144);
-      sCtx.fillStyle = '#fff8dc';
-      sCtx.font = 'bold 40px Georgia, serif';
-      sCtx.textAlign = 'center';
-      sCtx.textBaseline = 'middle';
-      sCtx.fillText('← PARAÍSO ESPIRITUAL', 256, 82);
-      const signTex = new THREE.CanvasTexture(signCanvas);
-      signTex.colorSpace = THREE.SRGBColorSpace;
+      // Letreros 3D interactivos: 2 opciones ("Frente a Dios" y "Visión de la Vida Terrenal") + "← Paraíso Espiritual"
+      const optGodSign = makeSignMesh('1. FRENTE A DIOS', '#14284b', 2.7);
+      optGodSign.position.set(-4.5, 4.3, 1.2);
+      interactiveObjects.push({ mesh: optGodSign, action: () => activateSubStep(1) });
+
+      const optLifeSign = makeSignMesh('2. VISIÓN VIDA TERRENAL', '#1b3a2e', 3.1);
+      optLifeSign.position.set(4.8, 4.3, 1.2);
+      interactiveObjects.push({ mesh: optLifeSign, action: () => activateSubStep(2) });
 
       const signPost = new THREE.Mesh(
         new THREE.CylinderGeometry(0.08, 0.1, 1.0, 12),
         new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.7, roughness: 0.25 })
       );
       signPost.position.set(0, 0.5, 4.8);
-      const signBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(2.8, 0.88, 0.12),
-        new THREE.MeshStandardMaterial({ map: signTex, emissive: '#fff3b0', emissiveMap: signTex, emissiveIntensity: 0.25 })
-      );
+      const signBoard = makeSignMesh('← PARAÍSO ESPIRITUAL', '#0f2e24', 2.9);
       signBoard.position.set(0, 1.25, 4.8);
-      interactiveObjects.push({ mesh: signBoard, action: () => setSubStep(0) });
-      interactiveObjects.push({ mesh: signPost, action: () => setSubStep(0) });
-      presenceGroup.add(signPost, signBoard);
+      interactiveObjects.push({ mesh: signBoard, action: () => activateSubStep(0) });
+      interactiveObjects.push({ mesh: signPost, action: () => activateSubStep(0) });
+      presenceGroup.add(optGodSign, optLifeSign, signPost, signBoard);
 
       subSteps = [
         {
-          title: '1. Paraíso Espiritual (Haz clic en un personaje)',
-          desc: 'Espíritus justos descansan en paz y alegría conversando en el jardín. Haz clic en cualquier persona para ver su encuentro con Dios.'
+          title: '1. Paraíso Espiritual',
+          desc: 'Espíritus justos descansan en paz y alegría conversando en el jardín. Haz clic en cualquier persona para ver las opciones.'
         },
         {
-          title: '2. Frente a Dios y Visión de la Vida Terrenal',
-          desc: 'A la izquierda conversa con Dios en luz y paz; a la derecha observa con claridad su vida pasada en la tierra. Haz clic en el letrero "Paraíso Espiritual" para volver.'
+          title: '2. Frente a Dios',
+          desc: 'En la presencia de Dios, el espíritu conversa con Él en paz, descanso y gozo, comprendiendo Su amor y misericordia.'
+        },
+        {
+          title: '3. Visión de la Vida Terrenal',
+          desc: 'En el Paraíso espiritual tendremos un conocimiento perfecto de lo que prometimos a Dios antes de venir a la tierra y de todo lo que hicimos y no hicimos en nuestra vida terrenal.'
         }
       ];
       setSubStep = (idx) => {
         gardenGroup.visible = idx === 0;
-        presenceGroup.visible = idx === 1;
+        presenceGroup.visible = idx === 1 || idx === 2;
+        premortalHall.scale.setScalar(idx === 1 ? 1.06 : 0.92);
+        lifeReviewGroup.scale.setScalar(idx === 2 ? 1.08 : 0.92);
       };
 
       animatables.push((t) => {
