@@ -86,12 +86,18 @@ export function makeLion() {
 
   addQuadrupedLegs(
     g,
-    [[-0.17, 0.38], [0.17, 0.38], [-0.17, -0.38], [0.17, -0.38]],
+    [[-0.13, 0.31], [0.13, 0.31], [-0.13, -0.31], [0.13, -0.31]],
     fur,
     null,
     0.075,
-    0.52
+    0.62
   );
+  [[-0.13, 0.31], [0.13, 0.31], [-0.13, -0.31], [0.13, -0.31]].forEach(([lx, lz]) => {
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), fur);
+    joint.position.set(lx, 0.56, lz);
+    joint.castShadow = true;
+    g.add(joint);
+  });
 
   g.add(body, mane, head, tail, tuft);
   g.userData.head = head;
