@@ -2377,27 +2377,35 @@ export function buildInteriorScene(stationId) {
       root.add(throne);
 
       const god = createRealisticCharacter({
+        archetype: 'father',
         robeColor: '#ffffff',
-        sashColor: '#ffd97d',
-        emissive: '#fff3b0',
-        emissiveIntensity: 1.1,
-        scale: 1.45,
-        hasBeard: true,
-        isSpirit: true
-      });
-      god.group.position.set(0, 2.9, -8);
-
-      const jesus = createRealisticCharacter({
-        robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.95,
-        scale: 1.3,
+        emissiveIntensity: 0.22,
+        scale: 1.35,
         hasBeard: true,
         hasLongHair: true,
-        isSpirit: true
+        isSpirit: false
       });
-      jesus.group.position.set(2.3, 1.8, -7.2);
+      poseSit(god);
+      god.group.position.set(0, 2.86, -7.30);
+
+      const jesus = createRealisticCharacter({
+        archetype: 'jesus',
+        robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
+        sashColor: '#ffd97d',
+        emissive: '#ffe89c',
+        emissiveIntensity: 0.25,
+        scale: 1.22,
+        hasBeard: true,
+        hasLongHair: true,
+        isSpirit: false
+      });
+      jesus.group.position.set(2.15, 2.72, -7.2);
       root.add(god.group, jesus.group);
 
       // Ángeles con alas alrededor del trono
@@ -2443,7 +2451,8 @@ export function buildInteriorScene(stationId) {
           gender: i % 2 === 0 ? 'male' : 'female'
         });
         fig.group.position.set(Math.cos(angle) * ring, 0, Math.sin(angle) * ring + 2);
-        fig.group.lookAt(0, 2.5, -8);
+        fig.group.lookAt(0, 0, -8);
+        fig.head.rotation.x = -0.08;
         fig.baseX = fig.group.position.x;
         root.add(fig.group);
         crowd.push(fig);
