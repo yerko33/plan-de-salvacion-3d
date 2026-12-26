@@ -288,27 +288,29 @@ function createStageFlowIndicators(waypoints, color = '#ffd97d') {
   });
 
   for (let i = 0; i < waypoints.length - 1; i++) {
-    const a = new THREE.Vector3(waypoints[i][0], 0.04, waypoints[i][1]);
-    const b = new THREE.Vector3(waypoints[i + 1][0], 0.04, waypoints[i + 1][1]);
+    const a = new THREE.Vector3(waypoints[i][0], 1.45, waypoints[i][1]);
+    const b = new THREE.Vector3(waypoints[i + 1][0], 1.45, waypoints[i + 1][1]);
     const mid = a.clone().lerp(b, 0.5);
     const dir = b.clone().sub(a);
     const len = dir.length();
     dir.normalize();
 
-    // Sendero luminoso continuo entre etapas (recortado en extremos para no chocar con personajes)
-    const trimLen = Math.max(0.8, len - 3.6);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, trimLen), pathMat);
-    strip.position.copy(mid);
-    strip.lookAt(b);
-    g.add(strip);
+    // Haz luminoso flotante entre etapas
+    const trimLen = Math.max(0.8, len - 3.8);
+    const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, trimLen, 8), pathMat);
+    strip.rotation.x = Math.PI / 2;
+    const stripWrap = new THREE.Group();
+    stripWrap.position.copy(mid);
+    stripWrap.lookAt(b);
+    stripWrap.add(strip);
+    g.add(stripWrap);
 
-    // 3 flechas/indicadores direccionales a lo largo del tramo
+    // 3 flechas flotantes apuntando a la siguiente etapa
     [0.36, 0.5, 0.64].forEach((t) => {
       const p = a.clone().lerp(b, t);
-      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 3), arrowMat);
-      arrow.position.set(p.x, 0.08, p.z);
-      arrow.rotation.x = Math.PI / 2;
-      arrow.rotation.z = -Math.atan2(dir.x, dir.z);
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.52, 4), arrowMat);
+      arrow.position.copy(p);
+      arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       g.add(arrow);
     });
   }
