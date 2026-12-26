@@ -1183,8 +1183,14 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'veil': {
-      // Escena orgánica y viva del Velo + portal arquitectónico de Blender
-      loadStageGLB('models/stage_veil.glb', root);
+      // Escena orgánica y viva del Velo + portal arquitectónico de Blender (sin piso plano para ver la Tierra)
+      loadStageGLB('models/stage_veil.glb', root, (stageClone) => {
+        stageClone.traverse((obj) => {
+          if (obj.name && obj.name.includes('VeilFloor')) {
+            obj.visible = false;
+          }
+        });
+      });
       const preGlow = new THREE.PointLight('#ffe89c', 3.5, 24);
       preGlow.position.set(0, 8, -2);
       root.add(preGlow);
@@ -1271,7 +1277,7 @@ export function buildInteriorScene(stationId) {
         new THREE.SphereGeometry(4.8, 48, 48),
         new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.35, metalness: 0.1 })
       );
-      earthBelow.position.set(0, -5.2, 2.2);
+      earthBelow.position.set(0, -4.8, 2.2);
       earthBelow.receiveShadow = true;
       root.add(earthBelow);
 
@@ -1303,10 +1309,10 @@ export function buildInteriorScene(stationId) {
           z = -2.5;
         } else if (cycle < 6.5) {
           const p = THREE.MathUtils.smoothstep(cycle, 1.5, 6.5);
-          y = 6.85 - p * 7.25;
+          y = 6.85 - p * 6.85;
           z = -2.5 + p * 4.7;
         } else {
-          y = -0.4;
+          y = 0.0;
           z = 2.2;
         }
         soul.group.position.set(0, y, z);
