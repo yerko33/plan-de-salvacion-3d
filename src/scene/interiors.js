@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
 import { loadAICharacter } from '../characters/AICharacter.js';
+import { buildProceduralEdenEnvironment } from './edenEnvironment.js';
 import {
   getMarbleTexture,
   getGrassTexture,
@@ -626,51 +627,10 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'fall': {
-      // Jardín de Edén orgánico: colinas suaves, laguna sinuosa, piedras, flores, animales y santuario de Blender
-      loadStageGLB('models/stage_fall.glb', root);
-      const garden = new THREE.Mesh(
-        new THREE.CircleGeometry(19, 64),
-        new THREE.MeshStandardMaterial({ map: getGrassTexture(), roughness: 0.9 })
-      );
-      garden.receiveShadow = true;
-      garden.rotation.x = -Math.PI / 2;
-      root.add(garden);
-
-      // Lomitas suaves y bajas en el borde del jardín (tamaño reducido)
-      const hillMat = new THREE.MeshStandardMaterial({ map: getGrassTexture(), color: '#2d6a4f', roughness: 0.92 });
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        const hill = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (i % 2) * 0.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
-        hill.scale.set(1.2, 0.22, 1.0);
-        hill.position.set(Math.cos(a) * 15.5, -0.05, Math.sin(a) * 15.5);
-        hill.receiveShadow = true;
-        root.add(hill);
-      }
-
-      // Laguna y arroyo curvo natural (sin planos cuadrados)
-      const waterMat = new THREE.MeshStandardMaterial({
-        color: '#48cae4',
-        emissive: '#0077b6',
-        emissiveIntensity: 0.25,
-        roughness: 0.08,
-        metalness: 0.2
-      });
-      const pond = new THREE.Mesh(new THREE.CircleGeometry(3.4, 32), waterMat);
-      pond.rotation.x = -Math.PI / 2;
-      pond.scale.set(1.3, 0.85, 1);
-      pond.position.set(-5.8, 0.03, 1.2);
-      root.add(pond);
-
-      const streamCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-9, 0.04, -7),
-        new THREE.Vector3(-6.5, 0.04, -3),
-        new THREE.Vector3(-5.8, 0.04, 1.2),
-        new THREE.Vector3(-6.8, 0.04, 6),
-        new THREE.Vector3(-8.5, 0.04, 10)
-      ]);
-      const stream = new THREE.Mesh(new THREE.TubeGeometry(streamCurve, 32, 0.75, 8, false), waterMat);
-      stream.scale.y = 0.08;
-      root.add(stream);
+      // Jardín de Edén procedural realista: terreno fBm, río/cascada GLSL, pasto instanciado con viento, god rays y luciérnagas
+      const edenEnv = buildProceduralEdenEnvironment();
+      root.add(edenEnv.group);
+      animatables.push((t) => edenEnv.update(t));
 
       // Sendero orgánico de piedras redondeadas
       const stoneMat = new THREE.MeshStandardMaterial({ color: '#b08968', roughness: 0.9 });
