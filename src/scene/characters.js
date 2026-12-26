@@ -161,7 +161,9 @@ function createFromBlenderGLB(archetype, opts) {
     head.scale.set(0.94, 0.96, 0.94);
     if (hairLongObj) {
       hairLongObj.visible = true;
-      hairLongObj.scale.set(1.06, 1.28, 1.05);
+      // Desplazar atrás (-Z) y aplanar profundidad para que caiga por la espalda sin parecer barba
+      hairLongObj.position.z -= 0.055;
+      hairLongObj.scale.set(0.92, 1.18, 0.52);
     }
   } else {
     torsoPivot.scale.set(1.10, 1.02, 0.98);

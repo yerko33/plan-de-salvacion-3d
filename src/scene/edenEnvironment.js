@@ -42,17 +42,18 @@ export function getEdenTerrainHeight(x, z) {
   const sx = streamCenterX(z);
   const distStream = Math.abs(x - sx);
 
-  // Mantener plano el claro central y el sendero de piedras
+  // Mantener plano el claro central y suprimir colinas dentro del cauce del río
   const centerFlat = THREE.MathUtils.smoothstep(r, 4.5, 13.5);
-  const hill = (fbm2(x * 0.14 + 4.2, z * 0.14 - 1.7, 4) - 0.35) * 4.4 * centerFlat;
+  const streamSuppress = THREE.MathUtils.smoothstep(distStream, 1.8, 4.5);
+  const hill = (fbm2(x * 0.14 + 4.2, z * 0.14 - 1.7, 4) - 0.35) * 4.4 * centerFlat * streamSuppress;
 
   // Acantilado rocoso al fondo del escenario (z < -9.5) para que la cascada nazca de la roca
   const cliffRise = z < -9.2 ? THREE.MathUtils.smoothstep(-z, 9.2, 12.2) * 3.6 : 0;
 
-  // Cauce del río (arriba en el acantilado y abajo en el valle)
-  const riverCarve = distStream < 2.4 ? (1 - THREE.MathUtils.smoothstep(distStream, 0.8, 2.4)) * 0.55 : 0;
+  // Cauce del río (arriba en el acantilado y abajo en el valle hasta el borde)
+  const riverCarve = distStream < 2.6 ? (1 - THREE.MathUtils.smoothstep(distStream, 0.9, 2.6)) * 0.78 : 0;
 
-  return Math.max(-0.55, hill + cliffRise - riverCarve);
+  return Math.max(-0.78, hill + cliffRise - riverCarve);
 }
 
 /**
@@ -227,10 +228,10 @@ export function buildProceduralEdenEnvironment() {
     return new THREE.Mesh(geo, waterShaderMat);
   };
 
-  // Río superior sobre el acantilado (desde el borde trasero z=-22 hasta el salto z=-11.2)
-  group.add(buildRiverRibbon(-22.0, -11.2, 3.25, 24));
-  // Río inferior hasta el borde delantero del escenario (z=-9.0 a z=+22.0)
-  group.add(buildRiverRibbon(-9.0, 22.0, -0.02, 72));
+  // Río superior sobre el acantilado (desde el borde trasero z=-22.5 hasta el salto z=-11.2)
+  group.add(buildRiverRibbon(-22.5, -11.2, 3.25, 24));
+  // Río inferior hasta el borde delantero del escenario (z=-9.0 a z=+22.5)
+  group.add(buildRiverRibbon(-9.0, 22.5, -0.02, 76));
 
   // Cascada curva cayendo desde el borde del acantilado (z=-11.2, y=3.25) hasta el río inferior (z=-8.8, y=-0.05)
   const fallGeo = new THREE.PlaneGeometry(3.0, 3.6, 20, 20);

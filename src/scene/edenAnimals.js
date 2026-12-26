@@ -1,5 +1,36 @@
 import * as THREE from 'three';
 
+function makeStripeTexture(baseColor, stripeColor, stripeCount = 12) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.fillStyle = stripeColor;
+  for (let i = 0; i < stripeCount; i++) {
+    const x = (i / stripeCount) * 256;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    for (let y = 0; y <= 256; y += 16) {
+      const wave = Math.sin(y * 0.06 + i * 1.3) * 7;
+      ctx.lineTo(x + 7 + wave, y);
+    }
+    for (let y = 256; y >= 0; y -= 16) {
+      const wave = Math.sin(y * 0.06 + i * 1.3) * 7;
+      ctx.lineTo(x - 3 + wave, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function addQuadrupedLegs(group, legPositions, mat, hoofMat = null, radius = 0.06, height = 0.56) {
   legPositions.forEach(([lx, lz]) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.72, height, 10), mat);
@@ -69,23 +100,16 @@ export function makeLion() {
 
 export function makeTiger() {
   const g = new THREE.Group();
-  const orange = new THREE.MeshStandardMaterial({ color: '#e07a24', roughness: 0.74 });
-  const stripeMat = new THREE.MeshStandardMaterial({ color: '#1f1b18', roughness: 0.8 });
+  const tigerTex = makeStripeTexture('#e07a24', '#1f1b18', 14);
+  const orange = new THREE.MeshStandardMaterial({ map: tigerTex, roughness: 0.74 });
+  const solidOrange = new THREE.MeshStandardMaterial({ color: '#e07a24', roughness: 0.74 });
   const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 });
   const dark = new THREE.MeshStandardMaterial({ color: '#111827' });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 14), orange);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 16), orange);
   body.scale.set(0.84, 0.86, 1.72);
   body.position.y = 0.64;
   body.castShadow = true;
-
-  // Rayas oscuras a lo largo del lomo
-  for (let i = -2; i <= 2; i++) {
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.026, 6, 18), stripeMat);
-    stripe.scale.set(0.95, 1.0, 1.0);
-    stripe.position.set(0, 0.66, i * 0.17);
-    g.add(stripe);
-  }
 
   const head = new THREE.Group();
   head.position.set(0, 0.80, 0.62);
@@ -95,7 +119,7 @@ export function makeTiger() {
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), dark);
   nose.position.set(0, -0.01, 0.21);
   [-1, 1].forEach((s) => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), orange);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), solidOrange);
     ear.position.set(s * 0.13, 0.13, -0.02);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), dark);
     eye.position.set(s * 0.08, 0.04, 0.13);
@@ -123,21 +147,17 @@ export function makeTiger() {
 
 export function makeZebra() {
   const g = new THREE.Group();
+  const zebraTex = makeStripeTexture('#f8fafc', '#18181b', 16);
+  const striped = new THREE.MeshStandardMaterial({ map: zebraTex, roughness: 0.72 });
   const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.72 });
   const black = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.75 });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 14), white);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 18, 16), striped);
   body.scale.set(0.82, 0.88, 1.62);
   body.position.y = 0.82;
   body.castShadow = true;
 
-  for (let i = -2; i <= 2; i++) {
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.026, 6, 18), black);
-    stripe.position.set(0, 0.84, i * 0.16);
-    g.add(stripe);
-  }
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.56, 12), white);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 0.56, 12), striped);
   neck.position.set(0, 1.12, 0.44);
   neck.rotation.x = 0.45;
   neck.castShadow = true;
@@ -149,7 +169,7 @@ export function makeZebra() {
 
   const head = new THREE.Group();
   head.position.set(0, 1.36, 0.58);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), white);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), striped);
   const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.22, 10), white);
   snout.rotation.x = Math.PI / 2.3;
   snout.position.set(0, -0.04, 0.16);
@@ -171,7 +191,7 @@ export function makeZebra() {
   addQuadrupedLegs(
     g,
     [[-0.15, 0.36], [0.15, 0.36], [-0.15, -0.36], [0.15, -0.36]],
-    white,
+    striped,
     black,
     0.055,
     0.66
