@@ -337,10 +337,11 @@ export function buildInteriorScene(stationId) {
         hasLongHair: true,
         isSpirit: true
       });
-      father.group.position.set(0, 1.55, -5.5);
+      poseSit(father);
+      father.group.position.set(0, 1.05, -5.35);
       root.add(father.group);
 
-      // Jehová (Jesucristo) en blanco luminoso a la derecha
+      // Jehová (Jesucristo) en blanco luminoso a la derecha, erguido mirando hacia el trono
       const jehovah = createRealisticCharacter({
         archetype: 'jesus',
         robeColor: '#fffdf5',
@@ -355,10 +356,11 @@ export function buildInteriorScene(stationId) {
         isSpirit: true
       });
       jehovah.group.position.set(2.5, 0, -0.8);
-      jehovah.group.lookAt(0, 1.6, -5.5);
+      jehovah.group.lookAt(0, 0, -5.5);
+      jehovah.head.rotation.x = -0.18;
       root.add(jehovah.group);
 
-      // Lucifer a la izquierda con postura orgullosa y alas oscuras
+      // Lucifer a la izquierda, erguido con postura orgullosa y alas oscuras
       const lucifer = createRealisticCharacter({
         archetype: 'lucifer',
         robeColor: '#8b2635',
@@ -372,7 +374,8 @@ export function buildInteriorScene(stationId) {
         isSpirit: true
       });
       lucifer.group.position.set(-2.6, 0, -0.5);
-      lucifer.group.lookAt(0, 1.6, -5.5);
+      lucifer.group.lookAt(0, 0, -5.5);
+      lucifer.head.rotation.x = -0.14;
       root.add(lucifer.group);
 
       // Multitud de espíritus escuchando y regocijándose (con tonos naturales de piel, cabello y género diferenciado)
@@ -401,7 +404,7 @@ export function buildInteriorScene(stationId) {
         });
         const baseY = 0.2 + tier * 0.3;
         fig.group.position.set(Math.cos(angle) * r, baseY, Math.sin(angle) * r);
-        fig.group.lookAt(0, 1.8, -5.5);
+        fig.group.lookAt(0, baseY, -5.5);
         fig.baseY = baseY;
         root.add(fig.group);
         spirits.push(fig);
