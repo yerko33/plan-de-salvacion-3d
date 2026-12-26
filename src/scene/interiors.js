@@ -2551,17 +2551,47 @@ export function buildInteriorScene(stationId) {
       lantern.position.set(0, 1.2, 0);
       root.add(lantern);
 
+      const telestialSeatMat = new THREE.MeshStandardMaterial({
+        map: getStoneTexture('#645480', '#3a304d'),
+        roughness: 0.78,
+        metalness: 0.12
+      });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const r = 3.2 + (i % 3) * 2.1;
-        const fig = createRealisticCharacter({ robeColor: '#d8b4fe', scale: 0.9 });
+        const px = Math.cos(a) * r;
+        const pz = Math.sin(a) * r;
+        const fig = createRealisticCharacter({
+          robeColor: '#d8b4fe',
+          scale: 0.9,
+          gender: i % 2 === 0 ? 'male' : 'female'
+        });
         if (i % 2 === 0) {
           poseSit(fig);
+          const chair = new THREE.Group();
+          const seatBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.30, 0.35, 0.40, 10),
+            telestialSeatMat
+          );
+          seatBase.position.y = 0.20;
+          seatBase.castShadow = true;
+          seatBase.receiveShadow = true;
+          const backrest = new THREE.Mesh(
+            new THREE.BoxGeometry(0.50, 0.42, 0.08),
+            telestialSeatMat
+          );
+          backrest.position.set(0, 0.56, -0.24);
+          backrest.castShadow = true;
+          backrest.receiveShadow = true;
+          chair.add(seatBase, backrest);
+          chair.position.set(px, 0, pz);
+          chair.lookAt(0, 0, 0);
+          root.add(chair);
         } else {
           poseKneelPray(fig);
         }
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 1, 0);
+        fig.group.position.set(px, 0, pz);
+        fig.group.lookAt(0, 0, 0);
         root.add(fig.group);
       }
       break;
