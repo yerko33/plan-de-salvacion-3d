@@ -555,7 +555,7 @@ function createAnatomicalCharacter({
  */
 export function createRealisticCharacter({
   archetype: forcedArchetype = null,
-  anatomical = true,
+  anatomical = false,
   robeColor = '#f1f5f9',
   skinColor = '#eab696',
   hairColor = '#3b281c',
