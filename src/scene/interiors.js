@@ -16,7 +16,7 @@ import {
 const STAGE_CACHE = new Map();
 const STAGE_LOADER = new GLTFLoader();
 
-function loadStageGLB(relPath, targetGroup) {
+function loadStageGLB(relPath, targetGroup, onLoaded = null) {
   const base = import.meta.env?.BASE_URL || '/';
   const attach = (scene) => {
     const clone = scene.clone(true);
@@ -26,6 +26,7 @@ function loadStageGLB(relPath, targetGroup) {
         obj.receiveShadow = true;
       }
     });
+    if (onLoaded) onLoaded(clone);
     targetGroup.add(clone);
   };
   if (STAGE_CACHE.has(relPath)) {
@@ -506,8 +507,14 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'creation': {
-      // 2 personajes: Jehová y Miguel (Adán), más planeta interactivo y observatorio celestial de Blender
-      loadStageGLB('models/stage_creation.glb', root);
+      // 2 personajes: Jehová y Miguel (Adán) lado a lado, sin pilares detrás, más planeta interactivo con los 6 días
+      loadStageGLB('models/stage_creation.glb', root, (stageClone) => {
+        stageClone.traverse((obj) => {
+          if (obj.name && (obj.name.includes('pillar') || obj.name.includes('orb'))) {
+            obj.visible = false;
+          }
+        });
+      });
 
       const earthGroup = new THREE.Group();
       earthGroup.position.set(0, 3.6, -1);
@@ -520,6 +527,11 @@ export function buildInteriorScene(stationId) {
       coreSphere.userData.interactiveId = 'creation-planet';
       earthGroup.add(coreSphere);
       interactiveObjects.push({ mesh: coreSphere, action: () => setSubStep((currentDay + 1) % 6) });
+
+      // Luz de separación Luz y Tinieblas (Día 1)
+      const day1Light = new THREE.PointLight('#ffd97d', 0, 22);
+      day1Light.position.set(5, 6, 3);
+      root.add(day1Light);
 
       // Capas dinámicas según el día de la creación
       const oceanLayer = new THREE.Mesh(
@@ -535,71 +547,165 @@ export function buildInteriorScene(stationId) {
         new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, roughness: 0.9 })
       );
 
-      // Vegetación 3D en relieve sobre los continentes (Día 3+)
+      // Día 3+: Tierra seca (cordilleras en relieve) y vegetación 3D detallada (tronco + copa frondosa)
       const miniForest = new THREE.Group();
-      const treeMat = new THREE.MeshStandardMaterial({ color: '#40916c', roughness: 0.75 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.75 });
+      const leafLightMat = new THREE.MeshStandardMaterial({ color: '#52b788', roughness: 0.72 });
+      const mtnMat = new THREE.MeshStandardMaterial({ color: '#6c757d', roughness: 0.88 });
+
       [
-        [0, 3.16, 0.4],
-        [0.8, 3.02, 0.7],
-        [-0.9, 2.98, 0.5],
-        [1.9, 2.2, 1.1],
-        [-2.0, 2.1, -1.0],
-        [0.5, 2.3, 2.0],
-        [-0.6, 2.4, -1.9],
-        [2.6, 1.1, -1.2],
-        [-2.5, 1.2, 1.4]
-      ].forEach(([tx, ty, tz]) => {
-        const tree = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 7), treeMat);
-        const pos = new THREE.Vector3(tx, ty, tz).normalize().multiplyScalar(3.26);
-        tree.position.copy(pos);
-        tree.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
-        miniForest.add(tree);
+        [0.4, 3.05, 0.7], [-1.1, 2.85, 0.8], [1.8, 2.1, 1.3],
+        [-2.1, 1.9, -1.2], [0.7, 2.1, -2.1], [-0.5, 2.4, 2.0]
+      ].forEach(([mx, my, mz]) => {
+        const mtn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.42, 6), mtnMat);
+        const pos = new THREE.Vector3(mx, my, mz).normalize().multiplyScalar(3.15);
+        mtn.position.copy(pos);
+        mtn.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        miniForest.add(mtn);
       });
 
-      earthGroup.add(oceanLayer, landLayer, miniForest, cloudLayer);
+      [
+        [0, 3.16, 0.4], [0.8, 3.02, 0.7], [-0.9, 2.98, 0.5],
+        [1.9, 2.2, 1.1], [-2.0, 2.1, -1.0], [0.5, 2.3, 2.0],
+        [-0.6, 2.4, -1.9], [2.6, 1.1, -1.2], [-2.5, 1.2, 1.4],
+        [1.2, 2.7, -0.9], [-1.4, 2.6, 1.1], [2.4, -0.6, 1.8],
+        [-2.2, -0.8, -1.9], [0.9, -2.5, 1.5], [-1.1, -2.4, -1.6]
+      ].forEach(([tx, ty, tz], idx) => {
+        const tGroup = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.22, 6), trunkMat);
+        trunk.position.y = 0.11;
+        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15, 0), idx % 2 === 0 ? leafMat : leafLightMat);
+        crown1.position.y = 0.26;
+        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), leafLightMat);
+        crown2.position.set(0.06, 0.34, 0.04);
+        tGroup.add(trunk, crown1, crown2);
+        const pos = new THREE.Vector3(tx, ty, tz).normalize().multiplyScalar(3.14);
+        tGroup.position.copy(pos);
+        tGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        miniForest.add(tGroup);
+      });
 
-      const sun = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 24), new THREE.MeshBasicMaterial({ color: '#ffd97d' }));
-      sun.position.set(9, 7, -5);
+      // Día 5+: Peces en los océanos, aves en el cielo y animales sobre la tierra
+      const creaturesGroup = new THREE.Group();
+      const creationBirds = [];
+      const creationFish = [];
+      const birdMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffe8a3', emissiveIntensity: 0.35 });
+      for (let i = 0; i < 8; i++) {
+        const b = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), birdMat);
+        body.scale.set(0.7, 0.7, 1.8);
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.07), birdMat);
+        wL.position.x = -0.09;
+        const wR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.07), birdMat);
+        wR.position.x = 0.09;
+        b.add(body, wL, wR);
+        b.userData = { wL, wR, angle: (i / 8) * Math.PI * 2, lat: ((i % 3) - 1) * 0.45, radius: 3.62 + (i % 2) * 0.14 };
+        creaturesGroup.add(b);
+        creationBirds.push(b);
+      }
+
+      const fishMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45 });
+      for (let i = 0; i < 10; i++) {
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), fishMat);
+        f.rotation.x = Math.PI / 2;
+        f.userData = { angle: (i / 10) * Math.PI * 2, lat: ((i % 5) - 2) * 0.25, radius: 3.19 };
+        creaturesGroup.add(f);
+        creationFish.push(f);
+      }
+
+      const animalMat = new THREE.MeshStandardMaterial({ color: '#d4a373', roughness: 0.8 });
+      [
+        [0.4, 3.0, -0.6], [-1.3, 2.7, 0.9], [2.1, 1.8, 1.4], [-2.2, 1.6, -1.5], [1.4, -2.2, 1.6]
+      ].forEach(([ax, ay, az]) => {
+        const a = new THREE.Group();
+        const ab = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), animalMat);
+        ab.scale.set(0.8, 0.8, 1.4);
+        ab.position.y = 0.10;
+        const ah = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), animalMat);
+        ah.position.set(0, 0.18, 0.10);
+        a.add(ab, ah);
+        const pos = new THREE.Vector3(ax, ay, az).normalize().multiplyScalar(3.15);
+        a.position.copy(pos);
+        a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pos.clone().normalize());
+        creaturesGroup.add(a);
+      });
+
+      earthGroup.add(oceanLayer, landLayer, miniForest, creaturesGroup, cloudLayer);
+
+      // Día 4+: Sol con corona y luz cálida, Luna con textura/cráteres y campo de estrellas
+      const sunGroup = new THREE.Group();
+      sunGroup.position.set(8.5, 7.2, -5.0);
+      const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.05, 28, 28), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
+      const sunCorona = new THREE.Mesh(
+        new THREE.SphereGeometry(1.55, 24, 24),
+        new THREE.MeshBasicMaterial({ color: '#ffb703', transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      const sunPointLight = new THREE.PointLight('#ffe8a3', 2.8, 35);
+      sunGroup.add(sunCore, sunCorona, sunPointLight);
+
       const moon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 16, 16),
-        new THREE.MeshStandardMaterial({ color: '#dee2e6', roughness: 0.8 })
+        new THREE.SphereGeometry(0.48, 24, 24),
+        new THREE.MeshStandardMaterial({ map: getStoneTexture('#e2e8f0', '#94a3b8'), roughness: 0.85 })
       );
       moon.position.set(-7, 5.5, -3);
-      root.add(sun, moon);
+
+      const starCount = 900;
+      const starPos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const rad = 22 + Math.random() * 14;
+        starPos[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = Math.max(-1, rad * Math.cos(phi));
+        starPos[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      const starsMat = new THREE.PointsMaterial({ color: '#f8fafc', size: 0.16, transparent: true, opacity: 0.88 });
+      const starsField = new THREE.Points(starGeo, starsMat);
+
+      root.add(sunGroup, moon, starsField);
 
       // Pequeñas figuras de Adán y Eva sobre la tierra en el día 6
       const adamOnEarth = createRealisticCharacter({ archetype: 'male', scale: 0.42, robeColor: '#e9edc9' });
       adamOnEarth.group.position.set(-0.3, 3.1, 0);
-      const eveOnEarth = createRealisticCharacter({ archetype: 'female', scale: 0.4, robeColor: '#faedcd', gender: 'female' });
+      const eveOnEarth = createRealisticCharacter({ archetype: 'female', scale: 0.4, robeColor: '#faedcd', gender: 'female', hasLongHair: true });
       eveOnEarth.group.position.set(0.3, 3.1, 0);
       earthGroup.add(adamOnEarth.group, eveOnEarth.group);
 
-      // Jehová y Miguel (Adán) supervisando la Creación
+      // Jehová y Miguel (Adán) uno al lado del otro sobre el puente celestial (sin pilares detrás)
       const jehovah = createRealisticCharacter({
         archetype: 'jesus',
         robeColor: '#fffdf5',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.85,
-        scale: 1.3,
+        emissiveIntensity: 0.25,
+        scale: 1.25,
         hasBeard: true,
         hasLongHair: true,
         isSpirit: true
       });
-      jehovah.group.position.set(-6.0, 0.2, 4.0);
-      jehovah.group.lookAt(0, 3.6, -1);
+      jehovah.group.position.set(-1.15, 0.16, 6.2);
+      jehovah.group.lookAt(0, 0.16, -1);
+      jehovah.head.rotation.x = -0.22;
 
       const michael = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#e0ecff',
+        skinColor: '#e5b38c',
+        hairColor: '#5c3d2e',
         sashColor: '#a8dadc',
         emissive: '#90e0ef',
-        emissiveIntensity: 0.55,
-        scale: 1.2,
+        emissiveIntensity: 0.18,
+        scale: 1.18,
         isSpirit: true
       });
-      michael.group.position.set(5.8, 0.2, 4.0);
-      michael.group.lookAt(0, 3.6, -1);
+      michael.group.position.set(1.15, 0.16, 6.2);
+      michael.group.lookAt(0, 0.16, -1);
+      michael.head.rotation.x = -0.22;
       root.add(jehovah.group, michael.group);
 
       let currentDay = 0;
@@ -609,22 +715,25 @@ export function buildInteriorScene(stationId) {
         cloudLayer.visible = dayIdx >= 1;
         landLayer.visible = dayIdx >= 2;
         miniForest.visible = dayIdx >= 2;
-        sun.visible = dayIdx >= 3;
+        sunGroup.visible = dayIdx >= 3;
         moon.visible = dayIdx >= 3;
+        starsField.visible = dayIdx >= 3;
+        creaturesGroup.visible = dayIdx >= 4;
         adamOnEarth.group.visible = dayIdx >= 5;
         eveOnEarth.group.visible = dayIdx >= 5;
 
+        day1Light.intensity = dayIdx === 0 ? 2.5 : 0;
         coreSphere.material.color.set(dayIdx === 0 ? '#ffd97d' : '#1b263b');
         coreSphere.material.emissive.set(dayIdx === 0 ? '#ffb703' : '#000000');
-        coreSphere.material.emissiveIntensity = dayIdx === 0 ? 0.45 : 0;
+        coreSphere.material.emissiveIntensity = dayIdx === 0 ? 0.35 : 0;
       };
 
       subSteps = [
         { title: '1. Luz y Tinieblas', desc: 'Jehová y Miguel organizan la luz y la separan de las tinieblas (haz clic en el planeta o elige un día).' },
         { title: '2. Cielos y Aguas', desc: 'Se forma la expansión atmosférica y se separan las aguas sobre la tierra.' },
-        { title: '3. Tierra Seca y Vegetación', desc: 'Aparecen los continentes, mares, hierba verde, plantas y árboles frutales.' },
-        { title: '4. Sol, Luna y Estrellas', desc: 'Se colocan las lumbreras para alumbrar la tierra y señalar las estaciones y días.' },
-        { title: '5. Peces, Aves y Animales', desc: 'La tierra y los mares se llenan de toda criatura viviente según su especie.' },
+        { title: '3. Tierra Seca y Vegetación', desc: 'Aparecen los continentes, montañas, hierba verde, plantas y árboles frutales.' },
+        { title: '4. Sol, Luna y Estrellas', desc: 'Se colocan las lumbreras en el firmamento para alumbrar la tierra y señalar las estaciones y días.' },
+        { title: '5. Peces, Aves y Animales', desc: 'Los mares y la tierra se llenan de peces, aves volando y toda criatura viviente.' },
         { title: '6. El Hombre y la Mujer', desc: 'Dios crea a Adán y a Eva a Su propia imagen para cuidar la tierra y comenzar la familia humana.' }
       ];
       setSubStep = applyDay;
@@ -635,6 +744,53 @@ export function buildInteriorScene(stationId) {
         cloudLayer.rotation.y = t * 0.3;
         jehovah.rightArm.shoulder.rotation.x = -1.05 + Math.sin(t * 1.4) * 0.12;
         michael.leftArm.shoulder.rotation.x = -0.85 + Math.cos(t * 1.4) * 0.12;
+
+        // Día 1: alternancia visible entre Luz y Tinieblas cada cierto tiempo
+        if (currentDay === 0) {
+          const lightWave = 0.5 + 0.5 * Math.sin(t * 1.05);
+          coreSphere.material.emissiveIntensity = 0.04 + lightWave * 0.65;
+          coreSphere.material.color.setRGB(
+            0.10 + lightWave * 0.85,
+            0.14 + lightWave * 0.68,
+            0.24 + lightWave * 0.22
+          );
+          day1Light.intensity = 0.3 + lightWave * 4.2;
+          day1Light.position.set(Math.cos(t * 0.8) * 7, 5, Math.sin(t * 0.8) * 7);
+        }
+
+        // Día 4+: órbita suave de la Luna, pulso de corona solar y parpadeo de estrellas
+        if (currentDay >= 3) {
+          moon.position.set(Math.cos(t * 0.35) * -7.2, 5.4 + Math.sin(t * 0.5) * 0.4, Math.sin(t * 0.35) * -4.2 - 1);
+          sunCorona.scale.setScalar(1.0 + Math.sin(t * 2.2) * 0.06);
+          starsMat.opacity = 0.72 + Math.sin(t * 1.8) * 0.18;
+        }
+
+        // Día 5+: aves volando y peces nadando alrededor del planeta
+        if (currentDay >= 4) {
+          creationBirds.forEach((b) => {
+            const a = b.userData.angle + t * 0.55;
+            const r = b.userData.radius;
+            b.position.set(
+              Math.cos(a) * Math.cos(b.userData.lat) * r,
+              Math.sin(b.userData.lat) * r,
+              Math.sin(a) * Math.cos(b.userData.lat) * r
+            );
+            b.lookAt(0, 0, 0);
+            const flap = Math.sin(t * 9 + b.userData.angle) * 0.5;
+            b.userData.wL.rotation.z = flap;
+            b.userData.wR.rotation.z = -flap;
+          });
+          creationFish.forEach((f) => {
+            const a = f.userData.angle - t * 0.38;
+            const r = f.userData.radius;
+            f.position.set(
+              Math.cos(a) * Math.cos(f.userData.lat) * r,
+              Math.sin(f.userData.lat) * r,
+              Math.sin(a) * Math.cos(f.userData.lat) * r
+            );
+            f.lookAt(0, 0, 0);
+          });
+        }
       });
       break;
     }
