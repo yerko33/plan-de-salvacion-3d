@@ -270,6 +270,51 @@ function createHouse({ ornate = true, wallColor = '#fffdf7', roofColor = '#ffd97
   return g;
 }
 
+function createStageFlowIndicators(waypoints, color = '#ffd97d') {
+  const g = new THREE.Group();
+  const pathMat = new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.35,
+    roughness: 0.35,
+    transparent: true,
+    opacity: 0.72
+  });
+  const arrowMat = new THREE.MeshStandardMaterial({
+    color: '#fff3b0',
+    emissive: color,
+    emissiveIntensity: 0.55,
+    roughness: 0.25
+  });
+
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const a = new THREE.Vector3(waypoints[i][0], 0.04, waypoints[i][1]);
+    const b = new THREE.Vector3(waypoints[i + 1][0], 0.04, waypoints[i + 1][1]);
+    const mid = a.clone().lerp(b, 0.5);
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    dir.normalize();
+
+    // Sendero luminoso continuo entre etapas (recortado en extremos para no chocar con personajes)
+    const trimLen = Math.max(0.8, len - 3.6);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, trimLen), pathMat);
+    strip.position.copy(mid);
+    strip.lookAt(b);
+    g.add(strip);
+
+    // 3 flechas/indicadores direccionales a lo largo del tramo
+    [0.36, 0.5, 0.64].forEach((t) => {
+      const p = a.clone().lerp(b, t);
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 3), arrowMat);
+      arrow.position.set(p.x, 0.08, p.z);
+      arrow.rotation.x = Math.PI / 2;
+      arrow.rotation.z = -Math.atan2(dir.x, dir.z);
+      g.add(arrow);
+    });
+  }
+  return g;
+}
+
 function createLightShaft(x, y, z, topR, botR, height, color = '#fff3b0', opacity = 0.12) {
   const mesh = new THREE.Mesh(
     new THREE.CylinderGeometry(topR, botR, height, 24, 1, true),
@@ -1537,6 +1582,16 @@ export function buildInteriorScene(stationId) {
       templeGroup.add(tBase, tDoor, tTower, tSpire, walkway, dad.group, mom.group, child.group);
       root.add(templeGroup);
 
+      // Indicadores visuales de flujo entre las 4 etapas de la Vida Terrenal
+      root.add(
+        createStageFlowIndicators([
+          [-9.5, 1.0],
+          [-3.2, -1.0],
+          [3.4, 0.5],
+          [10.0, -2.5]
+        ])
+      );
+
       subSteps = [
         { title: '1. Arrepentimiento', desc: 'En un momento de quietud, la persona se arrodilla en oración para arrepentirse y volverse a Dios.' },
         { title: '2. Bautismo por Inmersión', desc: 'En el bautisterio, realiza el convenio sagrado del bautismo por alguien con la autoridad del sacerdocio.' },
@@ -1731,6 +1786,16 @@ export function buildInteriorScene(stationId) {
       saviorRisen.rightArm.shoulder.rotation.set(-0.4, 0, -0.65);
       resGroup.add(tomb, tombLight, saviorRisen.group, createLightShaft(0, 4.5, 1.5, 1.1, 2.8, 9, '#fff3b0', 0.16));
       root.add(resGroup);
+
+      // Indicadores visuales de flujo entre las 4 etapas de la Expiación
+      root.add(
+        createStageFlowIndicators([
+          [-10.5, 1.0],
+          [-3.8, -0.5],
+          [3.8, -0.5],
+          [10.5, 1.0]
+        ])
+      );
 
       subSteps = [
         { title: '1. Getsemaní', desc: 'Jesucristo ora en agonía en el huerto de Getsemaní, tomando sobre Sí nuestros pecados y dolores.' },
