@@ -216,6 +216,7 @@ function createFromBlenderGLB(archetype, opts) {
 }
 
 function createAnatomicalCharacter({
+  archetype = null,
   robeColor = '#f1f5f9',
   skinColor = '#eab696',
   hairColor = '#3b281c',
@@ -227,6 +228,7 @@ function createAnatomicalCharacter({
   isSpirit = false,
   hasBeard = false,
   hasLongHair = false,
+  hasWings = false,
   gender = 'male'
 } = {}) {
   const group = new THREE.Group();
@@ -370,6 +372,38 @@ function createAnatomicalCharacter({
     torsoPivot.add(belt);
   }
 
+  // Alas opcionales (para ángeles y Lucifer)
+  if (hasWings) {
+    const isDarkWing = archetype === 'lucifer';
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: isDarkWing ? '#1e1b2e' : '#ffffff',
+      emissive: isDarkWing ? '#7f1d1d' : '#fff3b0',
+      emissiveIntensity: isDarkWing ? 0.35 : 0.5,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    [-1, 1].forEach((side) => {
+      const wingGroup = new THREE.Group();
+      wingGroup.position.set(side * 0.14, 0.42, -0.14);
+      const upperFeather = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.85, 5), wingMat);
+      upperFeather.scale.set(1.15, 1.0, 0.22);
+      upperFeather.rotation.z = side * -0.78;
+      upperFeather.rotation.x = 0.22;
+      upperFeather.position.set(side * 0.22, 0.14, -0.04);
+      wingGroup.add(upperFeather);
+
+      const lowerFeather = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.62, 5), wingMat);
+      lowerFeather.scale.set(1.0, 1.0, 0.2);
+      lowerFeather.rotation.z = side * -0.52;
+      lowerFeather.rotation.x = 0.16;
+      lowerFeather.position.set(side * 0.15, -0.06, -0.03);
+      wingGroup.add(lowerFeather);
+
+      torsoPivot.add(wingGroup);
+    });
+  }
+
   // Brazos anatómicos pegados al hombro
   const makeArm = (side) => {
     const shoulder = new THREE.Group();
@@ -477,6 +511,21 @@ function createAnatomicalCharacter({
     head.add(beard);
   }
 
+  if (archetype === 'father') {
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.012, 8, 24),
+      new THREE.MeshStandardMaterial({
+        color: '#fde68a',
+        emissive: '#fbbf24',
+        emissiveIntensity: 0.85,
+        roughness: 0.2
+      })
+    );
+    halo.rotation.x = Math.PI / 2 - 0.18;
+    halo.position.set(0, 0.20, -0.02);
+    head.add(halo);
+  }
+
   group.scale.setScalar(scale);
   group.traverse((obj) => {
     if (obj.isMesh) {
@@ -506,7 +555,7 @@ function createAnatomicalCharacter({
  */
 export function createRealisticCharacter({
   archetype: forcedArchetype = null,
-  anatomical = false,
+  anatomical = true,
   robeColor = '#f1f5f9',
   skinColor = '#eab696',
   hairColor = '#3b281c',
