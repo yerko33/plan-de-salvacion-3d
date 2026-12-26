@@ -1789,10 +1789,16 @@ export function buildInteriorScene(stationId) {
         teachers.push(teacher);
       });
 
-      // Espíritus en actitud de espera y arrepentimiento (arrodillados y sentados)
+      // Espíritus en actitud de espera y arrepentimiento (arrodillados y sentados sobre asientos de piedra)
+      const seatMat = new THREE.MeshStandardMaterial({
+        map: getStoneTexture('#343a40', '#1f2328'),
+        roughness: 0.9
+      });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 1.2 - Math.PI * 0.1;
         const r = 4.0 + (i % 3) * 2.1;
+        const px = Math.cos(a) * r;
+        const pz = Math.sin(a) * r + 1.5;
         const fig = createRealisticCharacter({
           robeColor: '#94a3b8',
           emissive: '#475569',
@@ -1800,10 +1806,18 @@ export function buildInteriorScene(stationId) {
           scale: 0.9,
           isSpirit: true
         });
-        if (i % 2 === 0) poseKneelPray(fig);
-        else poseSit(fig);
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r + 1.5);
-        fig.group.lookAt(0, 1.2, -2.5);
+        if (i % 2 === 0) {
+          poseKneelPray(fig);
+        } else {
+          poseSit(fig);
+          const stoneSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.40, 8), seatMat);
+          stoneSeat.position.set(px, 0.20, pz);
+          stoneSeat.castShadow = true;
+          stoneSeat.receiveShadow = true;
+          root.add(stoneSeat);
+        }
+        fig.group.position.set(px, 0, pz);
+        fig.group.lookAt(0, 0, -2.5);
         root.add(fig.group);
       }
 
