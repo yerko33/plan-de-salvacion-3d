@@ -2517,7 +2517,8 @@ export function buildInteriorScene(stationId) {
         const r = 3.5 + (i % 3) * 2.0;
         const fig = createRealisticCharacter({ robeColor: '#e0e7ff', scale: 0.92, gender: i % 2 === 0 ? 'male' : 'female' });
         fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 1.4, -3.5);
+        fig.group.lookAt(0, 0, -3.5);
+        fig.head.rotation.x = -0.08;
         root.add(fig.group);
         people.push(fig);
       }
