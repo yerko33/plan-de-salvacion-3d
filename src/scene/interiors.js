@@ -2499,16 +2499,19 @@ export function buildInteriorScene(stationId) {
       });
 
       const christ = createRealisticCharacter({
+        archetype: 'jesus',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         sashColor: '#a5b4fc',
         emissive: '#e0e7ff',
-        emissiveIntensity: 0.95,
+        emissiveIntensity: 0.25,
         scale: 1.25,
         hasBeard: true,
         hasLongHair: true,
-        isSpirit: true
+        isSpirit: false
       });
-      christ.group.position.set(0, 1.3, -3.5);
+      christ.group.position.set(0, 0, 0);
       root.add(christ.group);
 
       const people = [];
@@ -2517,14 +2520,13 @@ export function buildInteriorScene(stationId) {
         const r = 3.5 + (i % 3) * 2.0;
         const fig = createRealisticCharacter({ robeColor: '#e0e7ff', scale: 0.92, gender: i % 2 === 0 ? 'male' : 'female' });
         fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        fig.group.lookAt(0, 0, -3.5);
-        fig.head.rotation.x = -0.08;
+        fig.group.lookAt(0, 0, 0);
+        fig.head.rotation.x = -0.05;
         root.add(fig.group);
         people.push(fig);
       }
 
       animatables.push((t) => {
-        christ.group.position.y = 1.3 + Math.sin(t * 1.4) * 0.14;
         christ.rightArm.shoulder.rotation.x = -0.6 + Math.sin(t * 1.3) * 0.1;
       });
       break;
