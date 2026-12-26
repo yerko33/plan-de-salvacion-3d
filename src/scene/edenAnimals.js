@@ -10,16 +10,16 @@ function makeStripeTexture(baseColor, stripeColor, stripeCount = 12) {
 
   ctx.fillStyle = stripeColor;
   for (let i = 0; i < stripeCount; i++) {
-    const x = (i / stripeCount) * 256;
+    const y = (i / stripeCount) * 256;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    for (let y = 0; y <= 256; y += 16) {
-      const wave = Math.sin(y * 0.06 + i * 1.3) * 7;
-      ctx.lineTo(x + 7 + wave, y);
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 256; x += 16) {
+      const wave = Math.sin(x * 0.05 + i * 1.4) * 5;
+      ctx.lineTo(x, y + 6 + wave);
     }
-    for (let y = 256; y >= 0; y -= 16) {
-      const wave = Math.sin(y * 0.06 + i * 1.3) * 7;
-      ctx.lineTo(x - 3 + wave, y);
+    for (let x = 256; x >= 0; x -= 16) {
+      const wave = Math.sin(x * 0.05 + i * 1.4) * 5;
+      ctx.lineTo(x, y - 3 + wave);
     }
     ctx.closePath();
     ctx.fill();
@@ -106,7 +106,9 @@ export function makeTiger() {
   const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 });
   const dark = new THREE.MeshStandardMaterial({ color: '#111827' });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 16), orange);
+  const bodyGeo = new THREE.SphereGeometry(0.34, 20, 18);
+  bodyGeo.rotateX(Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, orange);
   body.scale.set(0.84, 0.86, 1.72);
   body.position.y = 0.64;
   body.castShadow = true;
@@ -152,7 +154,9 @@ export function makeZebra() {
   const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.72 });
   const black = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.75 });
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 18, 16), striped);
+  const bodyGeo = new THREE.SphereGeometry(0.35, 20, 18);
+  bodyGeo.rotateX(Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, striped);
   body.scale.set(0.82, 0.88, 1.62);
   body.position.y = 0.82;
   body.castShadow = true;
