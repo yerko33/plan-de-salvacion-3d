@@ -2249,60 +2249,111 @@ export function buildInteriorScene(stationId) {
       root.add(throne);
 
       const godJudge = createRealisticCharacter({
+        archetype: 'father',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.95,
+        emissiveIntensity: 0.22,
         scale: 1.35,
         hasBeard: true,
-        isSpirit: true
+        hasLongHair: true,
+        isSpirit: false
       });
-      godJudge.group.position.set(0, 1.4, -5.5);
+      poseSit(godJudge);
+      godJudge.group.position.set(0, 1.05, -5.35);
+      godJudge.head.rotation.x = 0.18;
+      godJudge.leftArm.shoulder.rotation.set(-0.52, 0, -0.15);
+      godJudge.leftArm.elbow.rotation.x = -0.45;
+      godJudge.rightArm.shoulder.rotation.set(-0.52, 0, 0.15);
+      godJudge.rightArm.elbow.rotation.x = -0.45;
       root.add(godJudge.group);
 
-      // Persona siendo juzgada frente al trono
-      const judged = createRealisticCharacter({ robeColor: '#f1f5f9', scale: 1.02 });
+      // Persona siendo juzgada frente al trono (erguida, sin inclinarse ni saltar)
+      const judged = createRealisticCharacter({
+        archetype: 'male',
+        robeColor: '#f1f5f9',
+        scale: 1.02,
+        isSpirit: false
+      });
       judged.group.position.set(-0.7, 0, 1.2);
-      judged.group.lookAt(0, 1.6, -5.5);
+      judged.group.lookAt(0, 0, -5.5);
+      judged.head.rotation.x = -0.12;
       root.add(judged.group);
 
-      // Jesucristo al lado de la persona como Abogado
+      // Jesucristo al lado de la persona como Abogado (erguido, sin saltar)
       const advocate = createRealisticCharacter({
+        archetype: 'jesus',
         robeColor: '#ffffff',
+        skinColor: '#eab696',
+        hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.75,
+        emissiveIntensity: 0.25,
         scale: 1.12,
         hasBeard: true,
         hasLongHair: true,
-        isSpirit: true
+        isSpirit: false
       });
       advocate.group.position.set(0.85, 0, 1.0);
-      advocate.group.lookAt(0, 1.6, -5.5);
+      advocate.group.lookAt(0, 0, -5.5);
+      advocate.head.rotation.x = -0.12;
       advocate.leftArm.shoulder.rotation.set(-0.4, 0, 0.4); // brazo hacia la persona
       advocate.rightArm.shoulder.rotation.x = -0.8; // brazo hacia el Padre
       root.add(advocate.group);
 
-      // Púlpito con el Libro de la Vida abierto
+      // Más personas en posición de espera detrás/alrededor de Jesucristo y la persona juzgada
+      const waitingPositions = [
+        { x: -2.2, z: 2.5, gender: 'female', robe: '#f8fafc' },
+        { x: -0.9, z: 2.9, gender: 'male', robe: '#e2e8f0' },
+        { x: 0.6, z: 2.8, gender: 'female', robe: '#f1f5f9' },
+        { x: 2.1, z: 2.5, gender: 'male', robe: '#f8fafc' },
+        { x: -1.6, z: 4.1, gender: 'male', robe: '#f1f5f9' },
+        { x: 0.0, z: 4.3, gender: 'female', robe: '#e2e8f0' },
+        { x: 1.6, z: 4.1, gender: 'female', robe: '#f8fafc' }
+      ];
+      waitingPositions.forEach((wp) => {
+        const isFemale = wp.gender === 'female';
+        const waiter = createRealisticCharacter({
+          archetype: isFemale ? 'female' : 'male',
+          robeColor: wp.robe,
+          scale: isFemale ? 0.96 : 1.0,
+          gender: wp.gender,
+          hasLongHair: isFemale,
+          isSpirit: false
+        });
+        waiter.group.position.set(wp.x, 0, wp.z);
+        waiter.group.lookAt(0, 0, -5.5);
+        // Postura de espera con manos juntas al frente
+        waiter.leftArm.shoulder.rotation.set(-0.45, 0.15, -0.22);
+        waiter.leftArm.elbow.rotation.set(-0.85, 0, -0.15);
+        waiter.rightArm.shoulder.rotation.set(-0.45, -0.15, 0.22);
+        waiter.rightArm.elbow.rotation.set(-0.85, 0, 0.15);
+        root.add(waiter.group);
+      });
+
+      // Púlpito con el Libro de la Vida abierto frente al Padre Celestial para que lo lea
       const pulpit = new THREE.Group();
-      pulpit.position.set(3.8, 0, -2.0);
+      pulpit.position.set(0, 0.95, -4.15);
+      pulpit.rotation.y = Math.PI;
       const stand = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.35, 0.5, 1.25, 16),
+        new THREE.CylinderGeometry(0.32, 0.45, 1.15, 16),
         new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.5, roughness: 0.25 })
       );
-      stand.position.y = 0.62;
+      stand.position.y = 0.575;
       const top = new THREE.Mesh(
         new THREE.BoxGeometry(1.1, 0.1, 0.8),
         new THREE.MeshStandardMaterial({ color: '#fffdf7' })
       );
-      top.position.y = 1.28;
-      top.rotation.x = 0.25;
+      top.position.y = 1.18;
+      top.rotation.x = 0.28;
       const pageL = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.06, 0.65),
         new THREE.MeshStandardMaterial({ map: getBookPageTexture(), roughness: 0.7 })
       );
-      pageL.position.set(-0.24, 1.35, 0);
-      pageL.rotation.set(0.25, 0, 0.12);
+      pageL.position.set(-0.24, 1.25, 0);
+      pageL.rotation.set(0.28, 0, 0.12);
       const pageR = pageL.clone();
       pageR.position.x = 0.24;
       pageR.rotation.z = -0.12;
@@ -2310,8 +2361,7 @@ export function buildInteriorScene(stationId) {
       root.add(pulpit);
 
       animatables.push((t) => {
-        advocate.rightArm.shoulder.rotation.x = -0.8 + Math.sin(t * 1.4) * 0.12;
-        godJudge.rightArm.shoulder.rotation.x = -0.55 + Math.cos(t * 1.2) * 0.1;
+        advocate.rightArm.shoulder.rotation.x = -0.8 + Math.sin(t * 1.2) * 0.08;
       });
       break;
     }
