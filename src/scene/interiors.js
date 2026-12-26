@@ -2047,12 +2047,16 @@ export function buildInteriorScene(stationId) {
       memoryBackdrop.position.set(0.8, 2.25, -0.64);
       lifeReviewGroup.add(frameRing, memoryBackdrop);
 
-      // Diorama de su vida pasada sobre una base verde dentro del portal
+      // Diorama rotativo de distintos recuerdos de su vida pasada dentro del portal
       const memGround = new THREE.Mesh(
         new THREE.CylinderGeometry(1.45, 1.5, 0.16, 28),
         new THREE.MeshStandardMaterial({ color: '#40916c', roughness: 0.85 })
       );
       memGround.position.set(0.8, 1.35, -0.45);
+      lifeReviewGroup.add(memGround);
+
+      // Escena de recuerdo 1: Hogar, árbol y familia
+      const memScene1 = new THREE.Group();
       const memHouse = createHouse({ ornate: false, scale: 0.38 });
       memHouse.position.set(1.25, 1.43, -0.65);
       const memTree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 0.35 });
@@ -2066,7 +2070,43 @@ export function buildInteriorScene(stationId) {
       memSelf.group.position.set(0.65, 1.43, -0.05);
       const memFamily = createRealisticCharacter({ archetype: 'female', robeColor: '#e2e8f0', scale: 0.30, gender: 'female', hasLongHair: true });
       memFamily.group.position.set(0.95, 1.43, -0.05);
-      lifeReviewGroup.add(memGround, memHouse, memTree, memPath, memSelf.group, memFamily.group);
+      memScene1.add(memHouse, memTree, memPath, memSelf.group, memFamily.group);
+
+      // Escena de recuerdo 2: Oración y servicio al prójimo
+      const memScene2 = new THREE.Group();
+      const memTree2 = createDetailedTree({ foliageColor: '#52b788', scale: 0.32 });
+      memTree2.position.set(1.3, 1.43, -0.7);
+      const memPray = createRealisticCharacter({ archetype: 'male', robeColor: '#cbd5e1', scale: 0.33 });
+      poseKneelPray(memPray);
+      memPray.group.position.set(0.45, 1.43, -0.25);
+      const memHelp1 = createRealisticCharacter({ archetype: 'male', robeColor: '#64748b', scale: 0.31 });
+      memHelp1.group.position.set(1.0, 1.43, -0.1);
+      memHelp1.group.lookAt(1.3, 1.43, -0.1);
+      memHelp1.rightArm.shoulder.rotation.x = -0.9;
+      const memHelp2 = createRealisticCharacter({ archetype: 'female', robeColor: '#e2e8f0', scale: 0.30, gender: 'female', hasLongHair: true });
+      memHelp2.group.position.set(1.32, 1.43, -0.1);
+      memHelp2.group.lookAt(1.0, 1.43, -0.1);
+      memScene2.add(memTree2, memPray.group, memHelp1.group, memHelp2.group);
+
+      // Escena de recuerdo 3: Convenios y Templo
+      const memScene3 = new THREE.Group();
+      const memTemple = createHouse({ ornate: true, scale: 0.42 });
+      memTemple.position.set(0.8, 1.43, -0.7);
+      const memSpire = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.55, 4),
+        new THREE.MeshStandardMaterial({ color: '#ffd97d', emissive: '#ffb703', emissiveIntensity: 0.25 })
+      );
+      memSpire.position.set(0.8, 2.55, -0.7);
+      memSpire.rotation.y = Math.PI / 4;
+      const memCovenant1 = createRealisticCharacter({ archetype: 'male', robeColor: '#ffffff', scale: 0.32 });
+      memCovenant1.group.position.set(0.62, 1.43, 0.15);
+      memCovenant1.group.lookAt(0.8, 1.43, -0.7);
+      const memCovenant2 = createRealisticCharacter({ archetype: 'female', robeColor: '#ffffff', scale: 0.30, gender: 'female', hasLongHair: true });
+      memCovenant2.group.position.set(0.98, 1.43, 0.15);
+      memCovenant2.group.lookAt(0.8, 1.43, -0.7);
+      memScene3.add(memTemple, memSpire, memCovenant1.group, memCovenant2.group);
+
+      lifeReviewGroup.add(memScene1, memScene2, memScene3);
 
       // Letreros 3D interactivos: 2 opciones ("Frente a Dios" y "Visión de la Vida Terrenal") + "← Paraíso Espiritual"
       const optGodSign = makeSignMesh('1. FRENTE A DIOS', '#14284b', 2.7);
@@ -2095,11 +2135,11 @@ export function buildInteriorScene(stationId) {
         },
         {
           title: '2. Frente a Dios',
-          desc: 'En la presencia de Dios, el espíritu conversa con Él en paz, descanso y gozo, comprendiendo Su amor y misericordia.'
+          desc: 'En el Paraíso Espiritual tendremos un recuerdo perfecto de las promesas y convenios que hicimos con Dios antes de nacer.'
         },
         {
           title: '3. Visión de la Vida Terrenal',
-          desc: 'En el Paraíso espiritual tendremos un conocimiento perfecto de lo que prometimos a Dios antes de venir a la tierra y de todo lo que hicimos y no hicimos en nuestra vida terrenal.'
+          desc: 'En el Paraíso Espiritual tendremos un recuerdo perfecto de todo lo que hicimos en la vida terrenal y de todo lo que no hicimos en la vida terrenal.'
         }
       ];
       setSubStep = (idx) => {
@@ -2117,6 +2157,12 @@ export function buildInteriorScene(stationId) {
         godFig.rightArm.shoulder.rotation.x = -0.7 + Math.sin(t * 1.3) * 0.12;
         soulWithGod.head.rotation.y = Math.sin(t * 1.1) * 0.1;
         fountainWater.rotation.z = t * 0.25;
+
+        // Alternar entre distintas escenas de recuerdo de la vida terrenal cada 3.5s
+        const memIdx = Math.floor(t / 3.5) % 3;
+        memScene1.visible = memIdx === 0;
+        memScene2.visible = memIdx === 1;
+        memScene3.visible = memIdx === 2;
       });
       break;
     }
