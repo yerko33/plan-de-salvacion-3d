@@ -2177,12 +2177,15 @@ export function buildInteriorScene(stationId) {
       const teachers = [];
       [-2.8, 0, 2.8].forEach((x, idx) => {
         const teacher = createRealisticCharacter({
+          archetype: 'male',
           robeColor: '#ffffff',
+          skinColor: '#eab696',
+          hairColor: '#4a3525',
           sashColor: '#ffd97d',
           emissive: '#ffe066',
-          emissiveIntensity: 0.85,
+          emissiveIntensity: 0.25,
           scale: 1.08,
-          isSpirit: true
+          isSpirit: false
         });
         teacher.group.position.set(x, 0, -2.5 + (idx === 1 ? 0.6 : 0));
         root.add(teacher.group);
@@ -2200,11 +2203,16 @@ export function buildInteriorScene(stationId) {
         const px = Math.cos(a) * r;
         const pz = Math.sin(a) * r + 1.5;
         const fig = createRealisticCharacter({
+          archetype: i % 2 === 0 ? 'male' : 'female',
           robeColor: '#94a3b8',
+          skinColor: '#d9a78c',
+          hairColor: '#2c1e16',
           emissive: '#475569',
-          emissiveIntensity: 0.18,
+          emissiveIntensity: 0.12,
           scale: 0.9,
-          isSpirit: true
+          gender: i % 2 === 0 ? 'male' : 'female',
+          hasLongHair: i % 2 === 1,
+          isSpirit: false
         });
         if (i % 2 === 0) {
           poseKneelPray(fig);
