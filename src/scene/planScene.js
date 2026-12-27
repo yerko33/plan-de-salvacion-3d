@@ -657,23 +657,35 @@ export class PlanScene {
         if (i === 0) group.userData.animRing = ring;
       }
     } else if (st.id === 'terrestrial') {
-      // Pabellón plateado-zafiro + emblema de la Luna luminosa
+      // Pabellón plateado-zafiro + columnas plateadas + Luna luminosa con halo
       const pavBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(r * 0.55, r * 0.65, 0.35, 16),
+        new THREE.CylinderGeometry(r * 0.58, r * 0.68, 0.35, 20),
         new THREE.MeshStandardMaterial({ color: '#818cf8', emissive: '#4f46e5', emissiveIntensity: 0.25, roughness: 0.35 })
       );
-      pavBase.position.y = -0.6;
+      pavBase.position.y = -0.62;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.85, 8), marbleMat);
+        p.position.set(Math.cos(a) * r * 0.45, -0.05, Math.sin(a) * r * 0.45);
+        group.add(p);
+      }
       const moon = new THREE.Mesh(
         new THREE.SphereGeometry(0.68, 20, 20),
-        new THREE.MeshStandardMaterial({ color: '#e0e7ff', emissive: '#a5b4fc', emissiveIntensity: 0.55, roughness: 0.25 })
+        new THREE.MeshStandardMaterial({ color: '#e0e7ff', emissive: '#a5b4fc', emissiveIntensity: 0.58, roughness: 0.25 })
       );
-      moon.position.y = 0.35;
+      moon.position.y = 0.48;
+      const moonAura = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 18, 16),
+        new THREE.MeshBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      moonAura.position.y = 0.48;
       const moonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(r * 0.72, 0.04, 10, 40),
-        new THREE.MeshBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.65 })
+        new THREE.TorusGeometry(r * 0.74, 0.04, 10, 40),
+        new THREE.MeshBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.68 })
       );
       moonRing.rotation.x = Math.PI / 2.3;
-      group.add(pavBase, moon, moonRing);
+      moonRing.position.y = 0.42;
+      group.add(pavBase, moon, moonAura, moonRing);
       group.userData.animRing = moonRing;
     } else if (st.id === 'telestial') {
       // Pedestal amatista + constelación de estrellas 3D brillantes

@@ -4496,8 +4496,182 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'terrestrial': {
-      // Reino Terrestre: santuario plateado y zafiro de Blender
+      // Reino Terrestre: santuario plateado y zafiro de Blender + Gloria de la Luna GLSL (D. y C. 76:71, 77)
       loadStageGLB('models/stage_terrestrial.glb', root);
+
+      const terTime = { value: 0 };
+
+      // Gran Luna llena luminosa en lo alto del santuario con corona Fresnel plateada
+      const moonGroup = new THREE.Group();
+      moonGroup.position.set(0, 9.6, -11.8);
+      const moonSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(2.1, 32, 32),
+        new THREE.MeshStandardMaterial({
+          map: getStoneTexture('#e0e7ff', '#94a3b8'),
+          emissive: '#c7d2fe',
+          emissiveIntensity: 0.48,
+          roughness: 0.55
+        })
+      );
+      const moonCorona = new THREE.Mesh(
+        new THREE.SphereGeometry(3.4, 28, 24),
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uColor: { value: new THREE.Color('#a5b4fc') } },
+          vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uColor;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float glow = pow(max(dot(normalize(vNormalW), V), 0.0), 2.2);
+              gl_FragColor = vec4(uColor, glow * 0.52);
+            }
+          `
+        })
+      );
+      const moonLight = new THREE.PointLight('#c7d2fe', 2.2, 42);
+      moonGroup.add(moonSphere, moonCorona, moonLight);
+      root.add(moonGroup);
+
+      // Haz de luz Fresnel plateado-celeste sobre Jesucristo ministrando en el centro
+      const terBeamMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: terTime,
+          uColor: { value: new THREE.Color('#c7d2fe') }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+            float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
+            float shimmer = 0.85 + 0.15 * sin(vUv.x * 14.0 + uTime * 0.7);
+            gl_FragColor = vec4(uColor, edge * vFade * shimmer * 0.20);
+          }
+        `
+      });
+      const terBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 4.2, 15.0, 24, 1, true), terBeamMat);
+      terBeam.position.set(0, 7.5, 0);
+      root.add(terBeam);
+
+      // Anillo lunar girando suavemente en lo alto
+      const lunarSkyRing = new THREE.Mesh(
+        new THREE.TorusGeometry(6.8, 0.05, 10, 64),
+        new THREE.MeshBasicMaterial({ color: '#c7d2fe', transparent: true, opacity: 0.35 })
+      );
+      lunarSkyRing.rotation.x = Math.PI / 2 + 0.12;
+      lunarSkyRing.position.set(0, 9.2, -1.0);
+      root.add(lunarSkyRing);
+
+      // Reflejo lunar GLSL en el piso del patio central
+      const lunarFloorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: terTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float wave = 0.5 + 0.5 * sin(r * 16.0 - uTime * 1.4);
+            float fade = 1.0 - smoothstep(0.2, 1.0, r);
+            vec3 col = mix(vec3(0.45, 0.58, 0.95), vec3(0.88, 0.92, 1.0), wave);
+            gl_FragColor = vec4(col, fade * (0.08 + 0.09 * wave));
+          }
+        `
+      });
+      const lunarFloorGlow = new THREE.Mesh(new THREE.CircleGeometry(7.8, 48), lunarFloorMat);
+      lunarFloorGlow.rotation.x = -Math.PI / 2;
+      lunarFloorGlow.position.set(0, 0.04, 0);
+      root.add(lunarFloorGlow);
+
+      // Estrado circular de alabastro y plata para Jesucristo ministrando
+      const alabMat = new THREE.MeshStandardMaterial({ map: getMarbleTexture('#e2e8f0', '#94a3b8'), roughness: 0.24 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.22 });
+      const terDais = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 0.26, 32), alabMat);
+      terDais.position.y = 0.13;
+      terDais.receiveShadow = true;
+      const terDaisTrim = new THREE.Mesh(new THREE.TorusGeometry(1.76, 0.04, 8, 40), silverMat);
+      terDaisTrim.rotation.x = Math.PI / 2;
+      terDaisTrim.position.y = 0.26;
+      root.add(terDais, terDaisTrim);
+
+      // Partículas plateadas de luz lunar flotando suavemente
+      const tMoteCount = 200;
+      const tMotePos = new Float32Array(tMoteCount * 3);
+      for (let i = 0; i < tMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.5 + ((i * 3.41) % 12.0);
+        tMotePos[i * 3] = Math.cos(a) * rad;
+        tMotePos[i * 3 + 1] = 0.5 + ((i * 2.13) % 9.5);
+        tMotePos[i * 3 + 2] = Math.sin(a) * rad;
+      }
+      const tMoteGeo = new THREE.BufferGeometry();
+      tMoteGeo.setAttribute('position', new THREE.BufferAttribute(tMotePos, 3));
+      const terMotes = new THREE.Points(
+        tMoteGeo,
+        new THREE.PointsMaterial({ color: '#e0e7ff', size: 0.095, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(terMotes);
+
+      // Árboles serenos en tonos verde-azulado bajo la luz de la luna
+      [
+        [-7.5, -6.5],
+        [7.5, -6.5],
+        [-10.5, 0.2],
+        [10.5, 0.2]
+      ].forEach(([tx, tz]) => {
+        const tree = createOrganicTree({
+          trunkColor: '#475569',
+          foliageColor: '#3b7a75',
+          scale: 1.05,
+          timeUniform: terTime
+        });
+        tree.position.set(tx, 0, tz);
+        root.add(tree);
+      });
 
       // Casas sencillas (sin columnas doradas ni brillo intenso)
       [
@@ -4525,20 +4699,25 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#a5b4fc',
         emissive: '#e0e7ff',
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.28,
         scale: 1.25,
         hasBeard: true,
         hasLongHair: true,
         isSpirit: false
       });
-      christ.group.position.set(0, 0, 0);
+      christ.group.position.set(0, 0.26, 0);
       root.add(christ.group);
 
       const people = [];
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
-        const r = 3.5 + (i % 3) * 2.0;
-        const fig = createRealisticCharacter({ robeColor: '#e0e7ff', scale: 0.92, gender: i % 2 === 0 ? 'male' : 'female' });
+        const r = 3.6 + (i % 3) * 2.0;
+        const fig = createRealisticCharacter({
+          robeColor: i % 2 === 0 ? '#e0e7ff' : '#f1f5f9',
+          scale: 0.92,
+          gender: i % 2 === 0 ? 'male' : 'female',
+          hasLongHair: i % 2 === 1
+        });
         fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
         fig.group.lookAt(0, 0, 0);
         fig.head.rotation.x = -0.05;
@@ -4547,7 +4726,19 @@ export function buildInteriorScene(stationId) {
       }
 
       animatables.push((t) => {
-        christ.rightArm.shoulder.rotation.x = -0.6 + Math.sin(t * 1.3) * 0.1;
+        terTime.value = t;
+        moonSphere.rotation.y = t * 0.08;
+        moonCorona.scale.setScalar(1.0 + Math.sin(t * 1.5) * 0.05);
+        lunarSkyRing.rotation.z = t * 0.10;
+        terMotes.rotation.y = t * 0.035;
+
+        christ.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 1.3) * 0.12;
+        christ.leftArm.shoulder.rotation.x = -0.4 + Math.cos(t * 1.2) * 0.08;
+        christ.head.rotation.y = Math.sin(t * 0.55) * 0.22;
+
+        people.forEach((p, idx) => {
+          p.head.rotation.y = Math.sin(t * 0.9 + idx * 0.7) * 0.10;
+        });
       });
       break;
     }
