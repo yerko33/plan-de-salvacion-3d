@@ -1239,9 +1239,35 @@ export function createEdenHuman({
   const leftArm = makeArm(1);
   const rightArm = makeArm(-1);
 
-  // Cuello y cabeza esculpida (perfil anatómico LatheGeometry)
+  // Textura procedural de hebras de cabello para brillo y profundidad orgánica
+  const hairCanvas = document.createElement('canvas');
+  hairCanvas.width = 128;
+  hairCanvas.height = 128;
+  const hCtx = hairCanvas.getContext('2d');
+  hCtx.fillStyle = hairColor;
+  hCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) {
+    const x = (i / 90) * 128;
+    hCtx.strokeStyle = i % 3 === 0 ? 'rgba(255,220,185,0.16)' : 'rgba(18,10,5,0.22)';
+    hCtx.lineWidth = 1.4;
+    hCtx.beginPath();
+    hCtx.moveTo(x, 0);
+    hCtx.bezierCurveTo(x + 4, 42, x - 4, 86, x + 2, 128);
+    hCtx.stroke();
+  }
+  const hairTex = new THREE.CanvasTexture(hairCanvas);
+  hairTex.wrapS = THREE.RepeatWrapping;
+  hairTex.wrapT = THREE.RepeatWrapping;
+  hairTex.repeat.set(3, 2);
+  hairTex.colorSpace = THREE.SRGBColorSpace;
+  hairMat.map = hairTex;
+  hairMat.color.set('#ffffff');
+  hairMat.roughness = 0.56;
+  hairMat.side = THREE.DoubleSide;
+
+  // Cuello y cabeza esculpida (perfil anatómico suave con mentón y pómulos definidos)
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(isFemale ? 0.042 : 0.050, isFemale ? 0.050 : 0.060, 0.125, 16),
+    new THREE.CylinderGeometry(isFemale ? 0.041 : 0.049, isFemale ? 0.049 : 0.059, 0.125, 16),
     skinMat
   );
   neck.position.y = 0.565;
@@ -1252,167 +1278,234 @@ export function createEdenHuman({
   torsoPivot.add(head);
 
   const headPts = [
-    new THREE.Vector2(0.001, -0.132),
-    new THREE.Vector2(0.054, -0.120),
-    new THREE.Vector2(0.092, -0.078),
-    new THREE.Vector2(0.114, -0.015),
-    new THREE.Vector2(0.122, 0.050),
-    new THREE.Vector2(0.106, 0.112),
-    new THREE.Vector2(0.064, 0.145),
-    new THREE.Vector2(0.001, 0.154)
+    new THREE.Vector2(0.001, -0.128),
+    new THREE.Vector2(0.048, -0.116),
+    new THREE.Vector2(0.088, -0.072),
+    new THREE.Vector2(0.108, -0.012),
+    new THREE.Vector2(0.116, 0.046),
+    new THREE.Vector2(0.104, 0.104),
+    new THREE.Vector2(0.064, 0.138),
+    new THREE.Vector2(0.001, 0.148)
   ];
-  const cranium = new THREE.Mesh(new THREE.LatheGeometry(headPts, 24), skinMat);
-  cranium.scale.set(isFemale ? 0.90 : 0.95, 1.0, 1.02);
+  const cranium = new THREE.Mesh(new THREE.LatheGeometry(headPts, 28), skinMat);
+  cranium.scale.set(isFemale ? 0.90 : 0.94, 1.0, 1.02);
   head.add(cranium);
 
-  // Nariz esculpida (puente + punta suave)
-  const noseBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.015, 0.048, 8), skinMat);
-  noseBridge.position.set(0, -0.005, 0.118);
-  noseBridge.rotation.x = -0.25;
-  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), skinMat);
-  noseTip.scale.set(1.05, 0.82, 0.9);
-  noseTip.position.set(0, -0.025, 0.128);
+  // Nariz esculpida con puente inclinado hacia adelante y punta suave
+  const noseBridge = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.013, 0.046, 10), skinMat);
+  noseBridge.position.set(0, -0.002, 0.114);
+  noseBridge.rotation.x = 0.28;
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), skinMat);
+  noseTip.scale.set(1.05, 0.78, 0.88);
+  noseTip.position.set(0, -0.022, 0.122);
   head.add(noseBridge, noseTip);
 
-  // Ojos expresivos (esclerótica + iris + pupila + brillo especular + párpado + ceja)
-  const scleraMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.15 });
-  const irisMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.2 });
+  // Ojos expresivos almendrados siguiendo la curvatura real del rostro
+  const scleraMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.14 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: eyeColor, roughness: 0.22 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
   const catchMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const lashMat = new THREE.MeshStandardMaterial({ color: '#231710', roughness: 0.6 });
+  const lashMat = new THREE.MeshStandardMaterial({ color: '#24160e', roughness: 0.65 });
+  const blushMat = new THREE.MeshStandardMaterial({
+    color: isFemale ? '#e09184' : '#d6907c',
+    transparent: true,
+    opacity: isFemale ? 0.28 : 0.14,
+    roughness: 0.75
+  });
 
   [-1, 1].forEach((side) => {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(side * 0.039, 0.022, 0.106);
+    eyeGroup.position.set(side * 0.036, 0.022, 0.104);
+    eyeGroup.rotation.y = side * 0.24;
 
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), scleraMat);
-    sclera.scale.set(1.12, 0.72, 0.52);
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), irisMat);
-    iris.scale.set(1.0, 1.0, 0.45);
-    iris.position.set(0, 0, 0.008);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 8), pupilMat);
-    pupil.position.set(0, 0, 0.0115);
-    const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 6, 6), catchMat);
-    catchlight.position.set(0.004, 0.004, 0.013);
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 14, 12), scleraMat);
+    sclera.scale.set(1.18, 0.70, 0.45);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 12, 10), irisMat);
+    iris.scale.set(1.0, 1.0, 0.40);
+    iris.position.set(0, 0, 0.0055);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 8), pupilMat);
+    pupil.position.set(0, 0, 0.0085);
+    const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), catchMat);
+    catchlight.position.set(0.0032, 0.0032, 0.0102);
 
-    const lash = new THREE.Mesh(
-      new THREE.TorusGeometry(0.018, 0.0026, 6, 12, Math.PI),
+    // Párpado superior suave + línea de pestañas
+    const upperLid = new THREE.Mesh(
+      new THREE.TorusGeometry(0.0155, 0.0024, 6, 14, Math.PI),
       lashMat
     );
-    lash.position.set(0, 0.003, 0.007);
-    eyeGroup.add(sclera, iris, pupil, catchlight, lash);
+    upperLid.scale.set(1.15, 0.72, 0.6);
+    upperLid.position.set(0, 0.002, 0.0045);
+
+    eyeGroup.add(sclera, iris, pupil, catchlight, upperLid);
     head.add(eyeGroup);
 
-    // Ceja arqueada
+    // Ceja fina arqueada pegada al hueso frontal
     const browCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.018, 0.046, 0.114),
-      new THREE.Vector3(side * 0.040, 0.053, 0.112),
-      new THREE.Vector3(side * 0.062, 0.044, 0.102)
+      new THREE.Vector3(side * 0.016, 0.044, 0.111),
+      new THREE.Vector3(side * 0.037, 0.050, 0.107),
+      new THREE.Vector3(side * 0.058, 0.042, 0.095)
     ]);
-    const brow = new THREE.Mesh(new THREE.TubeGeometry(browCurve, 8, isFemale ? 0.0042 : 0.0058, 6, false), hairMat);
+    const brow = new THREE.Mesh(
+      new THREE.TubeGeometry(browCurve, 10, isFemale ? 0.0034 : 0.0048, 6, false),
+      hairMat
+    );
     head.add(brow);
 
-    // Orejas esculpidas
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), skinMat);
-    ear.scale.set(0.42, 1.15, 0.72);
-    ear.position.set(side * (isFemale ? 0.108 : 0.114), 0.005, -0.005);
+    // Suave rubor cálido en mejillas
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), blushMat);
+    cheek.scale.set(1.1, 0.65, 0.35);
+    cheek.position.set(side * 0.054, -0.016, 0.094);
+    cheek.rotation.y = side * 0.45;
+    head.add(cheek);
+
+    // Orejas anatómicas pegadas al cráneo
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMat);
+    ear.scale.set(0.38, 1.12, 0.68);
+    ear.position.set(side * (isFemale ? 0.102 : 0.108), 0.004, -0.006);
     head.add(ear);
   });
 
-  // Labios suaves y naturales
+  // Boca con sonrisa serena y natural (curva esculpida pegada al rostro)
   const lipMat = new THREE.MeshStandardMaterial({
-    color: isFemale ? '#c47568' : '#b26e62',
+    color: isFemale ? '#c8776a' : '#b56e62',
     roughness: 0.42
   });
-  const upperLip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), lipMat);
-  upperLip.scale.set(1.25, 0.34, 0.55);
-  upperLip.position.set(0, -0.054, 0.109);
-  const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(0.020, 10, 8), lipMat);
-  lowerLip.scale.set(1.12, 0.36, 0.52);
-  lowerLip.position.set(0, -0.064, 0.106);
+  const smileCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.022, -0.052, 0.098),
+    new THREE.Vector3(0, -0.056, 0.104),
+    new THREE.Vector3(0.022, -0.052, 0.098)
+  ]);
+  const upperLip = new THREE.Mesh(new THREE.TubeGeometry(smileCurve, 12, 0.0052, 8, false), lipMat);
+  const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), lipMat);
+  lowerLip.scale.set(1.15, 0.32, 0.42);
+  lowerLip.position.set(0, -0.062, 0.101);
   head.add(upperLip, lowerLip);
 
-  // Cabello esculpido con volumen y mechones curvos
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.132, 22, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+  // Casquete principal de cabello ajustado al cráneo sin huecos
+  const hairCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.124, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.64),
     hairMat
   );
-  hairCap.scale.set(isFemale ? 0.94 : 0.98, 1.08, 1.04);
-  hairCap.position.set(0, 0.015, -0.008);
-  hairCap.rotation.x = -0.22;
-  head.add(hairCap);
+  hairCrown.scale.set(isFemale ? 0.95 : 0.99, 1.07, 1.07);
+  hairCrown.position.set(0, 0.024, -0.006);
+  hairCrown.rotation.x = -0.14;
+  head.add(hairCrown);
 
   if (isFemale) {
-    // Cabello largo ondulado de Eva (9 mechones curvos cayendo sobre hombros y espalda)
-    const strandOffsets = [
-      [-0.10, -0.02, -0.14, -0.26, 0.04],
-      [0.10, -0.02, 0.14, -0.26, 0.04],
-      [-0.105, -0.06, -0.13, -0.34, -0.06],
-      [0.105, -0.06, 0.13, -0.34, -0.06],
-      [-0.08, -0.10, -0.10, -0.40, -0.13],
-      [0.08, -0.10, 0.10, -0.40, -0.13],
-      [-0.04, -0.115, -0.05, -0.42, -0.14],
-      [0.04, -0.115, 0.05, -0.42, -0.14],
-      [0.0, -0.12, 0.0, -0.44, -0.15]
-    ];
-    strandOffsets.forEach(([sx, sz, ex, ey, ez], idx) => {
-      const midX = (sx + ex) * 0.5 + (idx % 2 === 0 ? -0.018 : 0.018);
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx * 0.85, 0.075, sz * 0.7),
-        new THREE.Vector3(sx, -0.03, sz),
-        new THREE.Vector3(midX, ey * 0.55, (sz + ez) * 0.5 - 0.02),
-        new THREE.Vector3(ex, ey, ez)
+    // Eva: flequillo partido al centro enmarcando el rostro suavemente
+    [-1, 1].forEach((side) => {
+      const bangCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.012, 0.122, 0.075),
+        new THREE.Vector3(side * 0.068, 0.088, 0.088),
+        new THREE.Vector3(side * 0.106, 0.005, 0.048),
+        new THREE.Vector3(side * 0.118, -0.145, 0.036),
+        new THREE.Vector3(side * 0.125, -0.295, 0.062)
       ]);
-      const tress = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.028, 8, false), hairMat);
-      head.add(tress);
+      const bangGeo = new THREE.TubeGeometry(bangCurve, 18, 0.028, 10, false);
+      const bPos = bangGeo.attributes.position;
+      for (let i = 0; i < bPos.count; i++) {
+        const y = bPos.getY(i);
+        if (y < -0.12) {
+          const taper = THREE.MathUtils.clamp(1.0 - (-y - 0.12) * 1.4, 0.45, 1.0);
+          const center = bangCurve.getPointAt(THREE.MathUtils.clamp((0.122 - y) / 0.42, 0, 1));
+          bPos.setX(i, center.x + (bPos.getX(i) - center.x) * taper);
+          bPos.setZ(i, center.z + (bPos.getZ(i) - center.z) * taper);
+        }
+      }
+      bangGeo.computeVertexNormals();
+      head.add(new THREE.Mesh(bangGeo, hairMat));
     });
 
-    // Delicada corona / guirnalda floral del Edén en el cabello de Eva
-    const wreathMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.7 });
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.011, 8, 28), wreathMat);
-    wreath.rotation.x = Math.PI / 2 - 0.18;
-    wreath.position.set(0, 0.095, -0.005);
+    // Manto de cabello largo cohesivo y ondulado cayendo por la espalda (sin tubos separados)
+    const hairBackPts = [
+      new THREE.Vector2(0.085, -0.44),
+      new THREE.Vector2(0.138, -0.32),
+      new THREE.Vector2(0.150, -0.16),
+      new THREE.Vector2(0.132, -0.02),
+      new THREE.Vector2(0.116, 0.08),
+      new THREE.Vector2(0.055, 0.13)
+    ];
+    const hairBackGeo = new THREE.LatheGeometry(hairBackPts, 26, Math.PI * 0.55, Math.PI * 0.90);
+    const hbPos = hairBackGeo.attributes.position;
+    for (let i = 0; i < hbPos.count; i++) {
+      const x = hbPos.getX(i);
+      const y = hbPos.getY(i);
+      const z = hbPos.getZ(i);
+      const wave = Math.sin(y * 18.0 + x * 12.0) * 0.008;
+      hbPos.setX(i, x * 1.05);
+      hbPos.setZ(i, z * 0.92 - 0.022 + wave);
+    }
+    hairBackGeo.computeVertexNormals();
+    const hairBack = new THREE.Mesh(hairBackGeo, hairMat);
+    head.add(hairBack);
+
+    // Guirnalda floral delicada ajustada sobre la corona del cabello de Eva
+    const wreathMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.72 });
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.114, 0.0085, 8, 30), wreathMat);
+    wreath.rotation.x = Math.PI / 2 - 0.16;
+    wreath.position.set(0, 0.104, -0.004);
     head.add(wreath);
 
     const blossomColors = ['#fef08a', '#fbcfe8', '#ffffff', '#fde68a'];
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
       const flower = new THREE.Mesh(
-        new THREE.SphereGeometry(0.015, 8, 8),
+        new THREE.SphereGeometry(0.012, 8, 8),
         new THREE.MeshStandardMaterial({
           color: blossomColors[i % blossomColors.length],
           emissive: blossomColors[i % blossomColors.length],
-          emissiveIntensity: 0.18,
+          emissiveIntensity: 0.15,
           roughness: 0.45
         })
       );
-      flower.position.set(Math.cos(a) * 0.120, 0.095 + Math.sin(a) * 0.02, Math.sin(a) * 0.120);
+      flower.scale.set(1.1, 0.65, 1.1);
+      flower.position.set(Math.cos(a) * 0.115, 0.105 + Math.sin(a) * 0.018, Math.sin(a) * 0.115);
       head.add(flower);
     }
   } else {
-    // Cabello ondulado corto y barba cuidada esculpida para Adán
-    for (let i = -3; i <= 3; i++) {
-      const a = i * 0.34;
-      const lockCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(Math.sin(a) * 0.10, 0.08, -Math.cos(a) * 0.10),
-        new THREE.Vector3(Math.sin(a) * 0.118, -0.02, -Math.cos(a) * 0.115),
-        new THREE.Vector3(Math.sin(a) * 0.105, -0.10, -Math.cos(a) * 0.105)
-      ]);
-      const lock = new THREE.Mesh(new THREE.TubeGeometry(lockCurve, 10, 0.024, 7, false), hairMat);
-      head.add(lock);
-    }
-    // Barba y bigote esculpidos con contorno suave
-    const beard = new THREE.Mesh(
-      new THREE.SphereGeometry(0.098, 16, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
-      hairMat
-    );
-    beard.scale.set(0.92, 1.05, 0.92);
-    beard.position.set(0, -0.045, 0.028);
-    head.add(beard);
+    // Adán: cabello corto ondulado cohesivo (nuca + sienes + onda frontal natural)
+    const adamBackGeo = new THREE.SphereGeometry(0.125, 24, 18, Math.PI * 1.05, Math.PI * 0.90, Math.PI * 0.32, Math.PI * 0.56);
+    adamBackGeo.scale(0.98, 1.05, 1.06);
+    const adamBack = new THREE.Mesh(adamBackGeo, hairMat);
+    adamBack.position.set(0, 0.006, -0.012);
+    head.add(adamBack);
 
-    const mustache = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), hairMat);
-    mustache.scale.set(1.55, 0.42, 0.65);
-    mustache.position.set(0, -0.044, 0.106);
+    // Onda frontal sutil en la línea del cabello de Adán
+    const frontWave = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.088, 0.068, 0.072),
+      new THREE.Vector3(-0.025, 0.098, 0.098),
+      new THREE.Vector3(0.045, 0.094, 0.094),
+      new THREE.Vector3(0.092, 0.064, 0.068)
+    ]);
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(frontWave, 14, 0.022, 8, false), hairMat));
+
+    // Patillas y barba corta perfilada siguiendo la mandíbula (dejando labios visibles y limpios)
+    const jawBeardCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.098, 0.012, 0.022),
+      new THREE.Vector3(-0.076, -0.062, 0.056),
+      new THREE.Vector3(-0.034, -0.104, 0.080),
+      new THREE.Vector3(0.0, -0.112, 0.086),
+      new THREE.Vector3(0.034, -0.104, 0.080),
+      new THREE.Vector3(0.076, -0.062, 0.056),
+      new THREE.Vector3(0.098, 0.012, 0.022)
+    ]);
+    const jawBeard = new THREE.Mesh(new THREE.TubeGeometry(jawBeardCurve, 22, 0.024, 10, false), hairMat);
+    head.add(jawBeard);
+
+    // Mentón de la barba suave y bien integrado
+    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), hairMat);
+    chinBeard.scale.set(1.15, 0.85, 0.78);
+    chinBeard.position.set(0, -0.098, 0.076);
+    head.add(chinBeard);
+
+    // Bigote fino arqueado claramente encima del labio superior
+    const stacheCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.032, -0.050, 0.096),
+      new THREE.Vector3(-0.012, -0.040, 0.108),
+      new THREE.Vector3(0.012, -0.040, 0.108),
+      new THREE.Vector3(0.032, -0.050, 0.096)
+    ]);
+    const mustache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 12, 0.0075, 7, false), hairMat);
     head.add(mustache);
   }
 
