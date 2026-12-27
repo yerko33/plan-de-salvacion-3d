@@ -433,7 +433,7 @@ export class PlanScene {
         group.add(fig);
       });
     } else if (st.id === 'veil') {
-      // Portal luminoso con pilares laterales y cortina translúcida
+      // Portal luminoso con pilares laterales, doble aro dorado/celeste, cortina translúcida y orbe espiritual
       [-0.95, 0.95].forEach((px) => {
         const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 2.5, 12), marbleMat);
         pillar.position.set(0, 0, px);
@@ -444,6 +444,15 @@ export class PlanScene {
         new THREE.MeshBasicMaterial({ color: '#a8dadc', transparent: true, opacity: 0.75 })
       );
       torus.rotation.y = Math.PI / 2;
+      const innerTorus = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.54, 0.05, 10, 40),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.7 })
+      );
+      innerTorus.rotation.y = Math.PI / 2;
+      const spiritOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 16, 16),
+        new THREE.MeshStandardMaterial({ color: '#fffbeb', emissive: '#fde047', emissiveIntensity: 0.85, roughness: 0.2 })
+      );
       const disc = new THREE.Mesh(
         new THREE.CircleGeometry(r * 0.74, 40),
         new THREE.MeshBasicMaterial({
@@ -455,7 +464,7 @@ export class PlanScene {
         })
       );
       disc.rotation.y = Math.PI / 2;
-      group.add(torus, disc);
+      group.add(torus, innerTorus, spiritOrb, disc);
     } else if (st.id === 'mortal') {
       // Plaza terrenal con Templo iluminado, espejo de agua, pila bautismal y pináculo dorado
       const plaza = new THREE.Mesh(

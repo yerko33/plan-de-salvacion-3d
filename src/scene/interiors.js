@@ -1769,11 +1769,59 @@ export function buildInteriorScene(stationId) {
           }
         });
       });
+
+      const veilTime = { value: 0 };
+
       const preGlow = new THREE.PointLight('#ffe89c', 3.5, 24);
       preGlow.position.set(0, 8, -2);
       root.add(preGlow);
 
-      // Santuario Celestial Preterrenal arriba (como en Vida Preterrenal)
+      // Haz de luz Fresnel descendente desde el Santuario Preterrenal hacia la Tierra
+      const veilBeamMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: veilTime,
+          uTopCol: { value: new THREE.Color('#fef08a') },
+          uBotCol: { value: new THREE.Color('#a8dadc') }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uTopCol;
+          uniform vec3 uBotCol;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+            float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.3, vUv.y);
+            float shimmer = 0.85 + 0.15 * sin(vUv.x * 12.0 + uTime * 0.9);
+            vec3 col = mix(uBotCol, uTopCol, vUv.y);
+            gl_FragColor = vec4(col, edge * vFade * shimmer * 0.18);
+          }
+        `
+      });
+      const veilBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.6, 9.5, 24, 1, true), veilBeamMat);
+      veilBeam.position.set(0, 3.6, -0.2);
+      veilBeam.rotation.x = 0.45;
+      root.add(veilBeam);
+
+      // Santuario Celestial Preterrenal arriba
       const premortalTop = new THREE.Group();
       premortalTop.position.set(0, 6.8, -2.5);
       loadStageGLB('models/stage_premortal.glb', premortalTop, (clone) => {
@@ -1789,7 +1837,7 @@ export function buildInteriorScene(stationId) {
           skinColor: '#eab696',
           hairColor: idx === 0 ? '#5c3d2e' : '#3b281c',
           emissive: '#ffd97d',
-          emissiveIntensity: 0.14,
+          emissiveIntensity: 0.16,
           scale: 0.72,
           gender: idx === 0 ? 'female' : 'male',
           hasLongHair: idx === 0,
@@ -1801,15 +1849,15 @@ export function buildInteriorScene(stationId) {
         root.add(companion.group);
       });
 
-      // Velo del Olvido: vórtice de anillos translúcidos y espiral de polvo estelar
+      // Velo del Olvido: vórtice de anillos translúcidos y cortina GLSL en espiral
       const veilRings = [];
       for (let i = 0; i < 4; i++) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(4.2 - i * 0.55, 0.12, 16, 64),
+          new THREE.TorusGeometry(4.2 - i * 0.55, 0.10, 16, 64),
           new THREE.MeshBasicMaterial({
             color: i % 2 === 0 ? '#a8dadc' : '#ffe89c',
             transparent: true,
-            opacity: 0.45 - i * 0.06
+            opacity: 0.48 - i * 0.06
           })
         );
         ring.rotation.x = Math.PI / 2;
@@ -1818,46 +1866,103 @@ export function buildInteriorScene(stationId) {
         veilRings.push(ring);
       }
 
-      const veilMist = new THREE.Mesh(
-        new THREE.CircleGeometry(4.3, 48),
-        new THREE.MeshBasicMaterial({
-          color: '#a8dadc',
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide,
-          depthWrite: false
-        })
-      );
+      const veilMistMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: veilTime,
+          uPulse: { value: 0.0 }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uPulse;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float ang = atan(p.y, p.x);
+            float spiral = 0.5 + 0.5 * sin(ang * 5.0 + r * 9.0 - uTime * 2.2);
+            float ripple = 0.5 + 0.5 * sin(r * 14.0 - uTime * 3.0);
+            float fade = (1.0 - smoothstep(0.45, 1.0, r)) * smoothstep(0.0, 0.15, r);
+            vec3 c1 = vec3(0.66, 0.85, 0.86);
+            vec3 c2 = vec3(1.0, 0.92, 0.65);
+            vec3 col = mix(c1, c2, spiral * 0.55 + uPulse * 0.4);
+            float alpha = fade * (0.20 + 0.22 * spiral + 0.14 * ripple + uPulse * 0.25);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      const veilMist = new THREE.Mesh(new THREE.CircleGeometry(4.6, 48), veilMistMat);
       veilMist.rotation.x = Math.PI / 2;
       veilMist.position.set(0, 3.0, 0);
       root.add(veilMist);
 
       // Partículas estelares girando en el velo
-      const vCount = 280;
+      const vCount = 320;
       const vPos = new Float32Array(vCount * 3);
       for (let i = 0; i < vCount; i++) {
-        const r = 1.2 + Math.random() * 4.5;
-        const a = Math.random() * Math.PI * 2;
+        const r = 1.0 + ((i * 3.7) % 4.6);
+        const a = (i * 2.39996) % (Math.PI * 2);
         vPos[i * 3] = Math.cos(a) * r;
-        vPos[i * 3 + 1] = 2.4 + Math.random() * 1.3;
+        vPos[i * 3 + 1] = 2.3 + ((i * 1.13) % 1.5);
         vPos[i * 3 + 2] = Math.sin(a) * r;
       }
       const vGeo = new THREE.BufferGeometry();
       vGeo.setAttribute('position', new THREE.BufferAttribute(vPos, 3));
       const vParticles = new THREE.Points(
         vGeo,
-        new THREE.PointsMaterial({ color: '#e0fbfc', size: 0.18, transparent: true, opacity: 0.85 })
+        new THREE.PointsMaterial({ color: '#e0fbfc', size: 0.16, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       root.add(vParticles);
 
-      // Planeta Tierra orgánico abajo recibiendo al espíritu
+      // Planeta Tierra orgánico abajo recibiendo al espíritu + atmósfera Fresnel
       const earthBelow = new THREE.Mesh(
         new THREE.SphereGeometry(4.8, 48, 48),
         new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.35, metalness: 0.1 })
       );
       earthBelow.position.set(0, -4.8, 2.2);
       earthBelow.receiveShadow = true;
-      root.add(earthBelow);
+
+      const earthAtmo = new THREE.Mesh(
+        new THREE.SphereGeometry(5.12, 48, 48),
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uColor: { value: new THREE.Color('#38bdf8') } },
+          vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uColor;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float rim = pow(1.0 - max(dot(normalize(vNormalW), V), 0.0), 3.0);
+              gl_FragColor = vec4(uColor, rim * 0.55);
+            }
+          `
+        })
+      );
+      earthAtmo.position.copy(earthBelow.position);
+      root.add(earthBelow, earthAtmo);
 
       const soul = createRealisticCharacter({
         archetype: 'male',
@@ -1865,13 +1970,14 @@ export function buildInteriorScene(stationId) {
         skinColor: '#eab696',
         hairColor: '#4a3525',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.28,
+        emissiveIntensity: 0.32,
         scale: 0.95,
         isSpirit: true
       });
       root.add(soul.group);
 
       animatables.push((t) => {
+        veilTime.value = t;
         earthBelow.rotation.y = t * 0.18;
         vParticles.rotation.y = t * 0.35;
         veilRings.forEach((r, idx) => {
@@ -1894,6 +2000,11 @@ export function buildInteriorScene(stationId) {
           z = 2.2;
         }
         soul.group.position.set(0, y, z);
+
+        // Pulso luminoso cuando el alma cruza el Velo (y ≈ 3.0)
+        const distVeil = Math.abs(y - 3.0);
+        veilMistMat.uniforms.uPulse.value = Math.max(0, 1.0 - distVeil / 1.4);
+
         const descending = cycle >= 1.5 && cycle < 6.5;
         soul.leftArm.shoulder.rotation.x = descending ? -0.35 + Math.sin(t * 3) * 0.18 : 0;
         soul.rightArm.shoulder.rotation.x = descending ? -0.35 - Math.sin(t * 3) * 0.18 : 0;
