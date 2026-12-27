@@ -434,6 +434,20 @@ body,
   opacity: 1;
 }
 
+.stage-fade-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(16, 24, 48, 0.86) 0%, rgba(5, 8, 20, 0.98) 72%);
+  transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stage-fade-overlay.active {
+  opacity: 1;
+}
+
 .tour-narration-bar {
   position: absolute;
   bottom: 74px;

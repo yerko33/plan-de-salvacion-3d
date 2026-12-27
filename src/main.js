@@ -157,20 +157,68 @@ const scene3D = new PlanScene(container, {
   }
 });
 
-btnExitInterior.addEventListener('click', () => {
+const stageFadeOverlay = document.getElementById('stage-fade-overlay');
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fadeEnterStation(stationId, { focusSubStep = null, runId = null } = {}) {
+  const isCancelled = () => runId !== null && runId !== tourRunId;
+  if (!scene3D.isInsideStation) {
+    scene3D.zoomTowardStationForEntry(stationId);
+  }
+  stageFadeOverlay?.classList.add('active');
+  const okFade = runId !== null ? await waitCancellable(430, runId) : (await waitMs(430), true);
+  if (!okFade || isCancelled()) {
+    stageFadeOverlay?.classList.remove('active');
+    return { cancelled: true, subSteps: null };
+  }
+
+  const subSteps = scene3D.enterStation(stationId, { focusSubStep, startSlightlyZoomedOut: true });
+  requestAnimationFrame(() => {
+    stageFadeOverlay?.classList.remove('active');
+  });
+  const okReveal = runId !== null ? await waitCancellable(340, runId) : (await waitMs(340), true);
+  if (!okReveal || isCancelled()) {
+    return { cancelled: true, subSteps };
+  }
+  return { cancelled: false, subSteps };
+}
+
+async function fadeExitStation({ returnToStation = null, runId = null } = {}) {
+  if (!scene3D.isInsideStation) return true;
+  const isCancelled = () => runId !== null && runId !== tourRunId;
+  scene3D.nudgeInteriorOutward();
+  stageFadeOverlay?.classList.add('active');
+  const okFade = runId !== null ? await waitCancellable(430, runId) : (await waitMs(430), true);
+  if (!okFade || isCancelled()) {
+    stageFadeOverlay?.classList.remove('active');
+    return false;
+  }
+
+  scene3D.exitInterior({ returnToStation });
+  requestAnimationFrame(() => {
+    stageFadeOverlay?.classList.remove('active');
+  });
+  const okReveal = runId !== null ? await waitCancellable(380, runId) : (await waitMs(380), true);
+  return okReveal && !isCancelled();
+}
+
+btnExitInterior.addEventListener('click', async () => {
   if (tourPlaying) return;
-  scene3D.exitInterior();
+  await fadeExitStation();
   updateInteriorUI(false);
 });
 
-window.addEventListener('keydown', (e) => {
+window.addEventListener('keydown', async (e) => {
   if (e.key === 'Escape') {
     if (tourPlaying) {
       stopTour();
       return;
     }
     if (scene3D.isInsideStation) {
-      scene3D.exitInterior();
+      await fadeExitStation();
       updateInteriorUI(false);
     }
   }
@@ -184,10 +232,10 @@ TOUR_SEQUENCE.forEach((id, idx) => {
   btn.className = 'timeline-item';
   btn.dataset.id = st.id;
   btn.textContent = `${idx + 1}. ${st.title}`;
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     stopTour();
     tourIndex = idx;
-    scene3D.enterStation(st.id);
+    await fadeEnterStation(st.id);
     renderInspector(st);
     updateInteriorUI(true);
     ambientAudio.playStageChime();
@@ -220,7 +268,7 @@ function waitCancellable(ms, runId) {
         resolve(true);
         return;
       }
-      setTimeout(tick, 120);
+      setTimeout(tick, 100);
     };
     tick();
   });
@@ -250,30 +298,41 @@ async function runSubStepsAuto(subSteps, text, runId) {
   return waitCancellable(Math.min(2000, Math.round(stepMs * 0.65)), runId);
 }
 
-async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInterior = tourPlaying, macroApproach = true } = {}) {
+async function goToTourStep(
+  idx,
+  { narrate = false, runId = tourRunId, lockInterior = tourPlaying, fromStationId = null } = {}
+) {
   tourIndex = (idx + TOUR_SEQUENCE.length) % TOUR_SEQUENCE.length;
   const stId = TOUR_SEQUENCE[tourIndex];
   const st = STATIONS.find((s) => s.id === stId);
   if (!st) return { cancelled: true };
 
-  // 1. Si estamos dentro de otra etapa, salir al mapa general desde la etapa previa
+  // 1. Si seguimos dentro de otra etapa, salir suavemente con fade out hacia afuera
+  let originId = fromStationId;
   if (scene3D.isInsideStation) {
-    scene3D.exitInterior({ returnToStation: scene3D.currentInteriorId });
+    originId = originId || scene3D.currentInteriorId;
+    const exited = await fadeExitStation({ returnToStation: originId, runId });
+    if (!exited || runId !== tourRunId) return { cancelled: true };
   }
   setTourLockUI(lockInterior);
   renderInspector(st);
   const text = showTourNarration(st, tourIndex);
 
-  // 2. En la vista general, acercarse suavemente a la etapa en el mapa antes de ingresar
-  scene3D.setSoulAtStation(st.id);
-  scene3D.focusStation(st.id);
-  if (macroApproach) {
-    const approachOk = await waitCancellable(1700, runId);
+  // 2. Seguir suavemente la línea de conexión desde la etapa anterior (o acercarse desde la vista general)
+  if (originId && originId !== st.id) {
+    const travelRes = await scene3D.travelAlongLine(originId, st.id, 2100);
+    if (travelRes.cancelled || runId !== tourRunId) return { cancelled: true };
+  } else {
+    scene3D.setSoulAtStation(st.id);
+    scene3D.focusStation(st.id);
+    const approachOk = await waitCancellable(1500, runId);
     if (!approachOk || runId !== tourRunId) return { cancelled: true };
   }
 
-  // 3. Ingresar al interior de la etapa con encuadre panorámico completo (y en sub-etapa 0 si tiene etapas internas)
-  const subSteps = scene3D.enterStation(st.id, { focusSubStep: 0 });
+  // 3. Ingresar al interior de la etapa con fade in suave hacia adentro
+  const enterRes = await fadeEnterStation(st.id, { focusSubStep: 0, runId });
+  if (enterRes.cancelled || runId !== tourRunId) return { cancelled: true };
+  const subSteps = enterRes.subSteps;
   setTourLockUI(lockInterior);
   if (subSteps && subSteps.length > 0) {
     highlightSubStep(0);
@@ -290,12 +349,11 @@ async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInter
   const [result, subOk] = await Promise.all([narrationPromise, subStepsPromise]);
   if (result.cancelled || !subOk || runId !== tourRunId) return { cancelled: true };
 
-  // 4. Al terminar la etapa en el tour continuo, salir al mapa para dirigirse a la siguiente
+  // 4. Al terminar la etapa en el tour continuo, salir con fade out hacia afuera para seguir la línea a la siguiente
   if (lockInterior && tourPlaying && runId === tourRunId) {
-    scene3D.exitInterior({ returnToStation: st.id });
+    const exited = await fadeExitStation({ returnToStation: st.id, runId });
+    if (!exited || runId !== tourRunId) return { cancelled: true };
     setTourLockUI(true);
-    const exitOk = await waitCancellable(650, runId);
-    if (!exitOk || runId !== tourRunId) return { cancelled: true };
   }
 
   return { cancelled: false };
@@ -310,17 +368,26 @@ async function startTour() {
 
   // Mostrar primero la vista general completa del Plan de Salvación
   if (scene3D.isInsideStation) {
-    scene3D.exitInterior();
+    const exited = await fadeExitStation({ runId });
+    if (!exited || !tourPlaying || runId !== tourRunId) return;
   } else {
     scene3D.setPresetView('overview');
   }
-  const overviewOk = await waitCancellable(1600, runId);
+  const overviewOk = await waitCancellable(1500, runId);
   if (!overviewOk || !tourPlaying || runId !== tourRunId) return;
 
   let step = tourIndex;
+  let prevStationId = null;
   while (tourPlaying && runId === tourRunId) {
-    const res = await goToTourStep(step, { narrate: true, runId, lockInterior: true, macroApproach: true });
+    const currentId = TOUR_SEQUENCE[step];
+    const res = await goToTourStep(step, {
+      narrate: true,
+      runId,
+      lockInterior: true,
+      fromStationId: prevStationId
+    });
     if (res.cancelled || !tourPlaying || runId !== tourRunId) break;
+    prevStationId = currentId;
     step = (tourIndex + 1) % TOUR_SEQUENCE.length;
     if (step === 0) {
       scene3D.setPresetView('overview');
@@ -335,6 +402,8 @@ function stopTour() {
   tourPlaying = false;
   btnTourPlay.textContent = '▶ Tour Guiado';
   tourNarrator.stop();
+  scene3D.cancelPathTravel();
+  stageFadeOverlay?.classList.remove('active');
   hideTourNarration();
   setTourLockUI(false);
 }

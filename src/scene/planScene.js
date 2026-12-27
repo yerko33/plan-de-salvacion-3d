@@ -89,12 +89,14 @@ export class PlanScene {
       targetLook: new THREE.Vector3()
     };
 
-    // Alma viajera
+    // Alma viajera y recorrido siguiendo la línea entre etapas
     this.soulPathCurve = null;
     this.soulProgress = 0;
     this.soulAnimating = false;
     this.soulTargetProgress = 1;
     this.soulSpeed = 0.12;
+    this.pathTravel = null;
+    this.activePathTrail = null;
 
     // Estado de simulación de albedrío
     this.simState = {
@@ -987,9 +989,10 @@ export class PlanScene {
     return destId;
   }
 
-  enterStation(stationId, { focusSubStep = null } = {}) {
+  enterStation(stationId, { focusSubStep = null, startSlightlyZoomedOut = false } = {}) {
     const st = STATIONS.find((s) => s.id === stationId);
     if (!st) return null;
+    this.cancelPathTravel();
 
     // Limpiar interior previo
     while (this.interiorGroup.children.length > 0) {
@@ -1029,9 +1032,19 @@ export class PlanScene {
     const subCam =
       focusSubStep !== null ? INTERIOR_SUBSTEP_CAMERAS[stationId]?.[focusSubStep] : null;
     const baseCam = subCam || INTERIOR_CAMERAS[stationId] || { pos: [0, 8.8, 22.5], lookAt: [0, 2.0, -1.2] };
-    this.camera.position.set(...baseCam.pos);
-    this.controls.target.set(...baseCam.lookAt);
-    this.camTransition.active = false;
+
+    if (startSlightlyZoomedOut) {
+      // Inicia ligeramente más atrás y entra suavemente hacia adentro mientras desaparece el fade
+      this.camera.position.set(baseCam.pos[0], baseCam.pos[1] + 0.8, baseCam.pos[2] + 3.6);
+      this.controls.target.set(...baseCam.lookAt);
+      this.camTransition.targetPos.set(...baseCam.pos);
+      this.camTransition.targetLook.set(...baseCam.lookAt);
+      this.camTransition.active = true;
+    } else {
+      this.camera.position.set(...baseCam.pos);
+      this.controls.target.set(...baseCam.lookAt);
+      this.camTransition.active = false;
+    }
     this.controls.update();
 
     if (focusSubStep !== null && this.interiorSetSubStep) {
@@ -1039,6 +1052,94 @@ export class PlanScene {
     }
 
     return this.currentSubSteps;
+  }
+
+  zoomTowardStationForEntry(stationId) {
+    const st = STATIONS.find((s) => s.id === stationId);
+    if (!st || this.isInsideStation) return;
+    const fromPos = this.camera.position.clone();
+    const stPos = new THREE.Vector3(...st.pos);
+    this.camTransition.targetPos.copy(fromPos).lerp(stPos, 0.56);
+    this.camTransition.targetLook.copy(stPos);
+    this.camTransition.active = true;
+  }
+
+  nudgeInteriorOutward() {
+    if (!this.isInsideStation) return;
+    const dir = new THREE.Vector3().subVectors(this.camera.position, this.controls.target);
+    if (dir.lengthSq() < 0.001) dir.set(0, 1, 3);
+    dir.normalize();
+    this.camTransition.targetPos.copy(this.camera.position).addScaledVector(dir, 4.2);
+    this.camTransition.targetLook.copy(this.controls.target);
+    this.camTransition.active = true;
+  }
+
+  cancelPathTravel() {
+    if (this.pathTravel) {
+      const done = this.pathTravel.resolve;
+      this.pathTravel = null;
+      done?.({ cancelled: true });
+    }
+    if (this.activePathTrail) {
+      this.macroGroup.remove(this.activePathTrail);
+      this.activePathTrail.geometry?.dispose();
+      this.activePathTrail.material?.dispose();
+      this.activePathTrail = null;
+    }
+  }
+
+  /**
+   * Recorre suavemente la línea de conexión entre dos etapas en el mapa general,
+   * moviendo el orbe del alma y la cámara a lo largo de la trayectoria sin cortes.
+   */
+  travelAlongLine(fromStationId, toStationId, durationMs = 2100) {
+    this.cancelPathTravel();
+    const fromSt = STATIONS.find((s) => s.id === fromStationId);
+    const toSt = STATIONS.find((s) => s.id === toStationId);
+    if (!toSt) return Promise.resolve({ cancelled: true });
+
+    const fromPos = fromSt ? new THREE.Vector3(...fromSt.pos) : this.soulOrb.position.clone();
+    const toPos = new THREE.Vector3(...toSt.pos);
+    const midPos = fromPos.clone().lerp(toPos, 0.5);
+    midPos.y += 1.2;
+
+    const lineCurve = new THREE.CatmullRomCurve3([fromPos, midPos, toPos]);
+
+    const startCam = this.camera.position.clone();
+    const endCam = new THREE.Vector3(...toSt.camPos);
+    const midCam = startCam.clone().lerp(endCam, 0.5);
+    midCam.y = Math.max(midCam.y, midPos.y + 7.2);
+    midCam.z = Math.max(midCam.z, midPos.z + 18.0);
+    const camCurve = new THREE.CatmullRomCurve3([startCam, midCam, endCam]);
+
+    const startLook = this.controls.target.clone();
+    const endLook = new THREE.Vector3(...toSt.lookAt);
+
+    // Resaltar el tramo recorrido a lo largo de la línea
+    const trailGeo = new THREE.TubeGeometry(lineCurve, 48, 0.22, 10, false);
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: '#fde68a',
+      transparent: true,
+      opacity: 0.72
+    });
+    this.activePathTrail = new THREE.Mesh(trailGeo, trailMat);
+    this.macroGroup.add(this.activePathTrail);
+
+    this.camTransition.active = false;
+    this.soulAnimating = false;
+    this.soulOrb.position.copy(fromPos);
+
+    return new Promise((resolve) => {
+      this.pathTravel = {
+        elapsed: 0,
+        durationMs: Math.max(600, durationMs),
+        lineCurve,
+        camCurve,
+        startLook,
+        endLook,
+        resolve
+      };
+    });
   }
 
   selectInteriorSubStep(idx, { smoothCamera = true } = {}) {
@@ -1067,6 +1168,7 @@ export class PlanScene {
 
   exitInterior({ returnToStation = null } = {}) {
     if (!this.isInsideStation) return;
+    this.cancelPathTravel();
     while (this.interiorGroup.children.length > 0) {
       this.interiorGroup.remove(this.interiorGroup.children[0]);
     }
@@ -1285,6 +1387,33 @@ export class PlanScene {
       }
       const pt = this.soulPathCurve.getPointAt(this.soulProgress);
       this.soulOrb.position.copy(pt);
+    }
+
+    // Recorrido continuo siguiendo la línea entre etapas durante el tour
+    if (this.pathTravel) {
+      this.pathTravel.elapsed += dt * 1000;
+      const rawT = Math.min(1, this.pathTravel.elapsed / this.pathTravel.durationMs);
+      const u = rawT * rawT * (3 - 2 * rawT); // smoothstep
+      const linePt = this.pathTravel.lineCurve.getPoint(u);
+      const camPt = this.pathTravel.camCurve.getPoint(u);
+      this.soulOrb.position.copy(linePt);
+      this.camera.position.copy(camPt);
+      // Seguir el orbe sobre la línea y encuadrar suavemente el destino al final
+      const lookTarget = linePt.clone().lerp(this.pathTravel.endLook, u * u);
+      this.controls.target.lerp(lookTarget, 0.22);
+
+      if (rawT >= 1) {
+        this.controls.target.copy(this.pathTravel.endLook);
+        const done = this.pathTravel.resolve;
+        this.pathTravel = null;
+        if (this.activePathTrail) {
+          this.macroGroup.remove(this.activePathTrail);
+          this.activePathTrail.geometry?.dispose();
+          this.activePathTrail.material?.dispose();
+          this.activePathTrail = null;
+        }
+        done?.({ cancelled: false });
+      }
     }
 
     // Pulso del orbe del alma
