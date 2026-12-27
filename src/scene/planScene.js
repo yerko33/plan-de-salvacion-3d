@@ -315,24 +315,52 @@ export class PlanScene {
       group.add(canopy, throneSeat, miniPlanOrb, halo);
       group.userData.animRing = halo;
     } else if (st.id === 'rebellion') {
-      // Espiral oscura quebrada con fragmentos carmesí en órbita
+      // Expulsión celestial: halo dorado de decreto arriba, espira oscura quebrada, fragmentos carmesí en órbita y esfera oscura abajo
       const darkMat = new THREE.MeshStandardMaterial({
         color: '#2b090c',
         emissive: '#7f1d1d',
-        emissiveIntensity: 0.35,
-        roughness: 0.75,
-        metalness: 0.25
+        emissiveIntensity: 0.42,
+        roughness: 0.7,
+        metalness: 0.28
       });
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, r * 1.4, 6), darkMat);
-      spire.rotation.x = 0.2;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(r * 0.5, r * 1.25, 6), darkMat);
+      spire.rotation.x = 0.22;
+      spire.position.y = 0.05;
       group.add(spire);
+
+      // Anillo dorado superior simbolizando el umbral celestial del que fueron expulsados
+      const topDecree = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.58, 0.05, 10, 36),
+        new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.85 })
+      );
+      topDecree.rotation.x = Math.PI / 2;
+      topDecree.position.y = r * 0.72;
+      group.add(topDecree);
+
+      // Esfera oscura inferior simbolizando la tierra hacia donde caen
+      const miniDarkEarth = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 0.32, 18, 18),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#450a0a', emissiveIntensity: 0.3, roughness: 0.85 })
+      );
+      miniDarkEarth.position.y = -r * 0.68;
+      group.add(miniDarkEarth);
+
       const shardRing = new THREE.Group();
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), darkMat);
-        shard.position.set(Math.cos(a) * r * 0.8, (i % 2 === 0 ? 0.35 : -0.35), Math.sin(a) * r * 0.8);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const shard = new THREE.Mesh(
+          new THREE.OctahedronGeometry(i % 2 === 0 ? 0.28 : 0.2, 0),
+          darkMat
+        );
+        shard.position.set(Math.cos(a) * r * 0.82, (i % 2 === 0 ? 0.32 : -0.28), Math.sin(a) * r * 0.82);
         shardRing.add(shard);
       }
+      const brokenRing = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.86, 0.04, 10, 36, Math.PI * 1.5),
+        new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.68 })
+      );
+      brokenRing.rotation.x = Math.PI / 2 + 0.25;
+      shardRing.add(brokenRing);
       group.add(shardRing);
       group.userData.animRing = shardRing;
     } else if (st.id === 'creation') {

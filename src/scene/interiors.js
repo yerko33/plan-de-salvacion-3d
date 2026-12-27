@@ -658,7 +658,7 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'rebellion': {
-      // Expulsión de Lucifer y sus seguidores por Dios hacia la tierra + ciudadela de Blender
+      // Expulsión de Lucifer y la tercera parte de las huestes del cielo + ciudadela de Blender
       loadStageGLB('models/stage_rebellion.glb', root, (stageClone) => {
         stageClone.traverse((obj) => {
           if (obj.name && (obj.name.includes('RebellionFloor') || obj.name.includes('Toroide'))) {
@@ -666,71 +666,431 @@ export function buildInteriorScene(stationId) {
           }
         });
       });
-      const topLight = new THREE.PointLight('#fff3b0', 4, 30);
-      topLight.position.set(0, 11, -3);
+
+      const rebTime = { value: 0 };
+
+      // Iluminación contrastada: gloria celestial arriba vs. abismo carmesí abajo
+      const topLight = new THREE.PointLight('#fff3b0', 4.6, 34);
+      topLight.position.set(0, 11.5, -3);
       root.add(topLight);
-      root.add(createLightShaft(0, 9.5, -3, 1.5, 4.2, 7, '#fff3b0', 0.2));
+
+      const abyssLight = new THREE.PointLight('#b91c1c', 3.4, 28);
+      abyssLight.position.set(0, -2.5, 1.5);
+      root.add(abyssLight);
+
+      root.add(createLightShaft(0, 9.6, -3, 1.8, 5.2, 7.6, '#fff3b0', 0.22));
+      root.add(createLightShaft(0, 10.4, -3, 0.9, 2.8, 6.2, '#ffffff', 0.18));
+
+      // Umbral celestial (plataforma de luz dorada en lo alto)
+      const heavenDaisMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: rebTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec2 c = vUv - 0.5;
+            float r = length(c) * 2.0;
+            float angle = atan(c.y, c.x);
+            float pulse = 0.85 + 0.15 * sin(uTime * 1.6 - r * 5.0);
+            float rays = 0.5 + 0.5 * sin(angle * 12.0 + uTime * 0.5);
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            float fresnel = pow(1.0 - max(dot(normalize(vNormalW), viewDir), 0.0), 2.0);
+            vec3 col = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.82, 0.35), r * 0.65 + rays * 0.15);
+            col += vec3(1.0, 0.95, 0.72) * fresnel * 0.5;
+            float alpha = smoothstep(1.0, 0.3, r) * (0.78 * pulse);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const heavenDais = new THREE.Mesh(new THREE.CircleGeometry(6.2, 56), heavenDaisMat);
+      heavenDais.rotation.x = -Math.PI / 2;
+      heavenDais.position.set(0, 7.35, -3);
+      root.add(heavenDais);
+
+      // Halo radiante detrás de la presencia divina
+      const heavenHaloMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: rebTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = vUv - 0.5;
+            float d = length(p) * 2.0;
+            float ang = atan(p.y, p.x);
+            float beams = 0.6 + 0.4 * sin(ang * 16.0 - uTime * 0.7) * cos(ang * 8.0 + uTime * 0.4);
+            float ring = smoothstep(0.68, 0.52, d) * smoothstep(0.18, 0.48, d);
+            float core = exp(-d * 3.0);
+            float alpha = (core * 0.62 + ring * 0.34 * beams) * smoothstep(1.0, 0.6, d);
+            vec3 col = mix(vec3(1.0, 0.84, 0.38), vec3(1.0, 0.98, 0.9), core);
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const heavenHalo = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), heavenHaloMat);
+      heavenHalo.position.set(0, 9.2, -4.4);
+      root.add(heavenHalo);
+
+      // Anillo de decreto divino que separa la luz celestial de la expulsión
+      const decreeRingMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: rebTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float wave = 0.55 + 0.45 * sin(vUv.x * 37.699 + uTime * 2.4);
+            vec3 col = mix(vec3(1.0, 0.78, 0.25), vec3(1.0, 0.97, 0.85), wave);
+            gl_FragColor = vec4(col, 0.48 + wave * 0.32);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const decreeRing = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.1, 14, 72), decreeRingMat);
+      decreeRing.rotation.x = Math.PI / 2;
+      decreeRing.position.set(0, 6.2, -1.6);
+      root.add(decreeRing);
 
       // Presencia / autoridad arriba
       const authority = createRealisticCharacter({
         robeColor: '#ffffff',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 1.0,
-        scale: 1.25,
+        emissiveIntensity: 1.05,
+        scale: 1.28,
         isSpirit: true
       });
-      authority.group.position.set(0, 7.5, -3);
-      authority.rightArm.shoulder.rotation.x = -1.1;
+      authority.group.position.set(0, 7.45, -3);
+      authority.rightArm.shoulder.rotation.x = -1.15;
       root.add(authority.group);
 
-      // Tierra oscura abajo hacia donde caen
-      const earthBelow = new THREE.Mesh(
-        new THREE.SphereGeometry(5.5, 32, 32),
-        new THREE.MeshStandardMaterial({ color: '#1b263b', roughness: 0.9 })
-      );
-      earthBelow.position.set(0, -6.5, 2);
-      root.add(earthBelow);
-
-      const lucifer = createRealisticCharacter({
-        robeColor: '#9e2a2b',
-        emissive: '#660708',
-        emissiveIntensity: 0.55,
-        scale: 1.25,
-        isSpirit: true
-      });
-      root.add(lucifer.group);
-
-      const fallen = [];
-      for (let i = 0; i < 22; i++) {
-        const fig = createRealisticCharacter({
-          robeColor: '#6a1b1b',
-          emissive: '#450a0a',
-          emissiveIntensity: 0.3,
-          scale: 0.78,
+      // Huestes fieles en el umbral celestial (defendiendo el albedrío junto a Miguel)
+      const faithfulHosts = [];
+      for (let i = 0; i < 6; i++) {
+        const side = i < 3 ? -1 : 1;
+        const idx = i % 3;
+        const host = createRealisticCharacter({
+          robeColor: '#f8fafc',
+          sashColor: '#fcd34d',
+          emissive: '#fef08a',
+          emissiveIntensity: 0.65,
+          scale: 0.88,
           isSpirit: true
         });
-        fig.angle = (i / 22) * Math.PI * 2;
-        fig.radius = 2.2 + (i % 4) * 1.4;
-        fig.offset = (i * 0.45) % 8;
+        const x = side * (2.1 + idx * 1.15);
+        const z = -2.8 + idx * 0.45;
+        host.group.position.set(x, 7.42, z);
+        host.group.rotation.y = -side * 0.35;
+        host.rightArm.shoulder.rotation.x = -0.85;
+        root.add(host.group);
+        faithfulHosts.push(host);
+      }
+
+      // Vórtice carmesí-obsidiana de la expulsión (guerra en los cielos)
+      const vortexMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: rebTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float twist = vUv.x * 18.8495 - vUv.y * 10.0 + uTime * 2.2;
+            float band = pow(0.5 + 0.5 * sin(twist), 3.0);
+            float streak = pow(0.5 + 0.5 * sin(vUv.x * 37.699 + vUv.y * 14.0 - uTime * 3.1), 4.0);
+            float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+            vec3 crimson = vec3(0.75, 0.11, 0.14);
+            vec3 amber = vec3(0.96, 0.55, 0.18);
+            vec3 col = mix(crimson, amber, vUv.y * 0.55 + streak * 0.35);
+            float alpha = (band * 0.2 + streak * 0.18) * vFade;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const expulsionVortex = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 6.4, 11.2, 48, 1, true),
+        vortexMat
+      );
+      expulsionVortex.position.set(0, 0.4, 0.2);
+      root.add(expulsionVortex);
+
+      // Tierra primordial oscura abajo con shader turbulento y atmósfera tormentosa
+      const darkEarthMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: rebTime },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          varying vec3 vLocalPos;
+          void main() {
+            vLocalPos = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          varying vec3 vLocalPos;
+          float hash(vec3 p) {
+            return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+          }
+          float noise(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+                  mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+              mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                  mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+              f.z
+            );
+          }
+          void main() {
+            vec3 p = vLocalPos * 3.4 + vec3(uTime * 0.08, 0.0, -uTime * 0.05);
+            float n = noise(p) * 0.65 + noise(p * 2.2) * 0.35;
+            vec3 deepSea = vec3(0.05, 0.09, 0.18);
+            vec3 darkLand = vec3(0.14, 0.13, 0.16);
+            vec3 stormCloud = vec3(0.38, 0.1, 0.12);
+            vec3 col = mix(deepSea, darkLand, smoothstep(0.42, 0.62, n));
+            col = mix(col, stormCloud, smoothstep(0.68, 0.88, n) * 0.45);
+            vec3 lightDir = normalize(vec3(0.0, 1.0, -0.35));
+            float diff = max(dot(normalize(vNormalW), lightDir), 0.0);
+            vec3 viewDir = normalize(cameraPosition - vWorldPos);
+            float fresnel = pow(1.0 - max(dot(normalize(vNormalW), viewDir), 0.0), 3.0);
+            col = col * (0.32 + diff * 0.75) + vec3(0.65, 0.15, 0.18) * fresnel * 0.55;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const earthBelow = new THREE.Mesh(new THREE.SphereGeometry(5.6, 48, 48), darkEarthMat);
+      earthBelow.position.set(0, -6.7, 2);
+      root.add(earthBelow);
+
+      const earthAtmo = new THREE.Mesh(
+        new THREE.SphereGeometry(6.05, 36, 36),
+        new THREE.ShaderMaterial({
+          vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 viewDir = normalize(cameraPosition - vWorldPos);
+              float fresnel = pow(1.0 - max(dot(normalize(vNormalW), viewDir), 0.0), 3.2);
+              gl_FragColor = vec4(0.65, 0.14, 0.18, fresnel * 0.48);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      earthAtmo.position.copy(earthBelow.position);
+      root.add(earthAtmo);
+
+      // Lucifer cayendo con alas oscuras quebradas y corona fracturada ("Lucero, hijo de la mañana")
+      const lucifer = createRealisticCharacter({
+        robeColor: '#9e2a2b',
+        sashColor: '#1f0708',
+        emissive: '#7f1d1d',
+        emissiveIntensity: 0.65,
+        scale: 1.32,
+        isSpirit: true
+      });
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: '#2b0709',
+        emissive: '#7f1d1d',
+        emissiveIntensity: 0.45,
+        roughness: 0.5,
+        metalness: 0.3,
+        side: THREE.DoubleSide
+      });
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.lineTo(1.55, 0.85);
+      wingShape.lineTo(1.2, 0.2);
+      wingShape.lineTo(1.45, -0.3);
+      wingShape.lineTo(0.85, -0.45);
+      wingShape.lineTo(0.45, -0.85);
+      wingShape.lineTo(0, -0.35);
+      wingShape.closePath();
+      const wingGeo = new THREE.ShapeGeometry(wingShape);
+      const lucLeftWing = new THREE.Mesh(wingGeo, wingMat);
+      lucLeftWing.position.set(-0.18, 1.35, -0.18);
+      lucLeftWing.scale.x = -1;
+      lucLeftWing.rotation.y = -0.35;
+      const lucRightWing = new THREE.Mesh(wingGeo, wingMat);
+      lucRightWing.position.set(0.18, 1.35, -0.18);
+      lucRightWing.rotation.y = 0.35;
+      lucifer.group.add(lucLeftWing, lucRightWing);
+
+      // Halo fracturado sobre Lucifer (gloria perdida)
+      const brokenCrown = new THREE.Mesh(
+        new THREE.TorusGeometry(0.42, 0.04, 10, 28, Math.PI * 1.45),
+        new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.78 })
+      );
+      brokenCrown.rotation.x = Math.PI / 2 + 0.25;
+      brokenCrown.position.set(0, 2.02, 0);
+      lucifer.group.add(brokenCrown);
+      root.add(lucifer.group);
+
+      // Tercera parte de las huestes descendiendo en espiral
+      const fallen = [];
+      for (let i = 0; i < 24; i++) {
+        const fig = createRealisticCharacter({
+          robeColor: i % 3 === 0 ? '#7f1d1d' : '#581214',
+          emissive: '#450a0a',
+          emissiveIntensity: 0.38,
+          scale: 0.76 + (i % 3) * 0.06,
+          isSpirit: true
+        });
+        fig.angle = (i / 24) * Math.PI * 2;
+        fig.radius = 2.0 + (i % 4) * 1.35;
+        fig.offset = (i * 0.42) % 9.5;
         root.add(fig.group);
         fallen.push(fig);
       }
 
-      animatables.push((t) => {
-        // Caída continua hacia la tierra abajo
-        const lucY = 4.5 - ((t * 1.5) % 8.5);
-        lucifer.group.position.set(0, lucY, 0.5);
-        lucifer.leftArm.shoulder.rotation.set(-2.2, 0, -0.4);
-        lucifer.rightArm.shoulder.rotation.set(-2.2, 0, 0.4);
+      // 220 estrellas / brasas cayendo del cielo (Apocalipsis 12:4)
+      const emberCount = 220;
+      const emberPos = new Float32Array(emberCount * 3);
+      const emberCol = new Float32Array(emberCount * 3);
+      const emberMeta = [];
+      for (let i = 0; i < emberCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rad = 0.8 + Math.random() * 6.4;
+        const y = -4.0 + Math.random() * 12.0;
+        emberPos[i * 3] = Math.cos(a) * rad;
+        emberPos[i * 3 + 1] = y;
+        emberPos[i * 3 + 2] = Math.sin(a) * rad;
+        emberMeta.push({ a, rad, speed: 1.4 + Math.random() * 2.2, spin: (Math.random() - 0.5) * 0.6 });
+        const topness = THREE.MathUtils.clamp((y + 4.0) / 12.0, 0, 1);
+        emberCol[i * 3] = 0.85 + topness * 0.15;
+        emberCol[i * 3 + 1] = 0.18 + topness * 0.68;
+        emberCol[i * 3 + 2] = 0.12 + topness * 0.35;
+      }
+      const emberGeo = new THREE.BufferGeometry();
+      emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+      emberGeo.setAttribute('color', new THREE.BufferAttribute(emberCol, 3));
+      const fallingEmbers = new THREE.Points(
+        emberGeo,
+        new THREE.PointsMaterial({
+          size: 0.14,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.82,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      root.add(fallingEmbers);
 
+      animatables.push((t) => {
+        rebTime.value = t;
+        decreeRing.rotation.z = t * 0.35;
+        heavenHalo.rotation.z = t * 0.08;
+        earthBelow.rotation.y = t * 0.06;
+
+        // Caída continua de Lucifer hacia la tierra abajo
+        const lucY = 4.6 - ((t * 1.45) % 8.6);
+        lucifer.group.position.set(Math.sin(t * 0.7) * 0.35, lucY, 0.55);
+        lucifer.group.rotation.y = Math.sin(t * 0.9) * 0.3;
+        lucifer.leftArm.shoulder.rotation.set(-2.2, 0, -0.45);
+        lucifer.rightArm.shoulder.rotation.set(-2.2, 0, 0.45);
+        lucLeftWing.rotation.y = -0.35 - Math.sin(t * 3.8) * 0.22;
+        lucRightWing.rotation.y = 0.35 + Math.sin(t * 3.8) * 0.22;
+        brokenCrown.rotation.z = t * 1.2;
+
+        // Huestes fieles con respiración luminosa serena
+        faithfulHosts.forEach((h, i) => {
+          h.group.position.y = 7.42 + Math.sin(t * 1.6 + i) * 0.08;
+        });
+
+        // Tercera parte descendiendo en espiral
         fallen.forEach((f, i) => {
-          const y = 5.5 - ((t * 1.6 + f.offset) % 9.5);
-          const a = f.angle + t * 0.4;
+          const y = 5.6 - ((t * 1.55 + f.offset) % 9.8);
+          const a = f.angle + t * 0.42;
           f.group.position.set(Math.cos(a) * f.radius, y, Math.sin(a) * f.radius);
+          f.group.rotation.y = -a + Math.PI / 2;
           f.leftArm.shoulder.rotation.x = -2.0 + Math.sin(t * 4 + i) * 0.3;
           f.rightArm.shoulder.rotation.x = -2.0 - Math.sin(t * 4 + i) * 0.3;
         });
+
+        // Estrellas / brasas descendiendo continuamente
+        const posArr = emberGeo.attributes.position.array;
+        const colArr = emberGeo.attributes.color.array;
+        for (let i = 0; i < emberCount; i++) {
+          const m = emberMeta[i];
+          let y = posArr[i * 3 + 1] - m.speed * 0.032;
+          if (y < -4.2) y = 7.8;
+          const a = m.a + t * m.spin;
+          posArr[i * 3] = Math.cos(a) * m.rad;
+          posArr[i * 3 + 1] = y;
+          posArr[i * 3 + 2] = Math.sin(a) * m.rad;
+          const topness = THREE.MathUtils.clamp((y + 4.2) / 12.0, 0, 1);
+          colArr[i * 3] = 0.85 + topness * 0.15;
+          colArr[i * 3 + 1] = 0.16 + topness * 0.7;
+          colArr[i * 3 + 2] = 0.1 + topness * 0.38;
+        }
+        emberGeo.attributes.position.needsUpdate = true;
+        emberGeo.attributes.color.needsUpdate = true;
       });
       break;
     }
