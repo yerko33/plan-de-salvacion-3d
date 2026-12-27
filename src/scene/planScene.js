@@ -434,21 +434,44 @@ export class PlanScene {
       disc.rotation.y = Math.PI / 2;
       group.add(torus, disc);
     } else if (st.id === 'mortal') {
-      // Plaza terrenal con Templo blanco y pináculo dorado
+      // Plaza terrenal con Templo iluminado, espejo de agua, pila bautismal y pináculo dorado
       const plaza = new THREE.Mesh(
-        new THREE.CylinderGeometry(r * 0.72, r * 0.78, 0.36, 24),
+        new THREE.CylinderGeometry(r * 0.74, r * 0.80, 0.36, 24),
         new THREE.MeshStandardMaterial({ color: '#3b8ea5', roughness: 0.65 })
       );
       plaza.position.y = -0.85;
       const templeBody = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.05, 1.25), marbleMat);
-      templeBody.position.y = -0.15;
+      templeBody.position.set(0.18, -0.15, -0.2);
+      const winMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#fbbf24', emissiveIntensity: 0.7 });
+      [-0.35, 0.35].forEach((wx) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 1.28), winMat);
+        w.position.set(0.18 + wx, -0.12, -0.2);
+        group.add(w);
+      });
       const upperTier = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.85), marbleMat);
-      upperTier.position.y = 0.68;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.45, 4), marbleMat);
-      spire.position.y = 1.65;
+      upperTier.position.set(0.18, 0.68, -0.2);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.45, 4), marbleMat);
+      spire.position.set(0.18, 1.65, -0.2);
+      spire.rotation.y = Math.PI / 4;
       const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), goldMat);
-      finial.position.y = 2.48;
-      group.add(plaza, templeBody, upperTier, spire, finial);
+      finial.position.set(0.18, 2.48, -0.2);
+      const miniPool = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.05, 0.95),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.3, roughness: 0.2 })
+      );
+      miniPool.position.set(0.18, -0.65, 0.95);
+      const miniFont = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.3, 0.28, 14),
+        marbleMat
+      );
+      miniFont.position.set(-1.05, -0.54, 0.45);
+      const miniFontWater = new THREE.Mesh(
+        new THREE.CircleGeometry(0.3, 14),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.35 })
+      );
+      miniFontWater.rotation.x = -Math.PI / 2;
+      miniFontWater.position.set(-1.05, -0.39, 0.45);
+      group.add(plaza, templeBody, upperTier, spire, finial, miniPool, miniFont, miniFontWater);
     } else if (st.id === 'atonement') {
       // Colina + Cruz de Luz radiante + anillo de gloria
       const hill = new THREE.Mesh(

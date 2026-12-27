@@ -1596,19 +1596,133 @@ export function buildInteriorScene(stationId) {
       // Vida Terrenal ambientada por etapas con patio y pórtico de Blender
       loadStageGLB('models/stage_mortal.glb', root);
 
-      // 1. Arrepentimiento: bosque sereno con árboles, rocas y luz cálida
+      const mortalTime = { value: 0 };
+
+      // Shader GLSL compartido para agua serena (pila bautismal y espejo de agua del templo)
+      const makeCalmWaterMat = (deepHex = '#0369a1', shallowHex = '#38bdf8') =>
+        new THREE.ShaderMaterial({
+          transparent: true,
+          uniforms: {
+            uTime: mortalTime,
+            uDeep: { value: new THREE.Color(deepHex) },
+            uShallow: { value: new THREE.Color(shallowHex) }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uDeep;
+            uniform vec3 uShallow;
+            varying vec2 vUv;
+            varying vec3 vWorldPos;
+            void main() {
+              float r1 = sin(vWorldPos.x * 6.0 + uTime * 1.8) * cos(vWorldPos.z * 6.5 - uTime * 1.5);
+              float r2 = sin((vWorldPos.x + vWorldPos.z) * 9.0 - uTime * 2.2);
+              float rip = 0.5 + 0.25 * (r1 + r2);
+              vec3 col = mix(uDeep, uShallow, clamp(rip, 0.0, 1.0));
+              float spec = pow(max(0.0, rip), 5.0) * 0.45;
+              col += vec3(0.95, 0.98, 1.0) * spec;
+              gl_FragColor = vec4(col, 0.88);
+            }
+          `
+        });
+
+      // Shader GLSL de rayo de luz Fresnel suave (sin bordes duros)
+      const makeSoftBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.16) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: mortalTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.8);
+              float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.35, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 12.0 + uTime * 0.8);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 20, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
+
+      // 1. Arrepentimiento: bosque sereno con árboles orgánicos, roca musgosa, flores y luz cálida Fresnel
       const repentGroup = new THREE.Group();
       repentGroup.position.set(-9.5, 0, 1);
-      const rTree1 = createDetailedTree({ foliageColor: '#2d6a4f', scale: 1.05 });
-      rTree1.position.set(-1.8, 0, -1.5);
-      const rTree2 = createDetailedTree({ foliageColor: '#40916c', scale: 0.85 });
-      rTree2.position.set(1.6, 0, -1.8);
+      const rMossPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.8, 3.1, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: '#3b6e34', map: getGrassTexture(), roughness: 0.92 })
+      );
+      rMossPad.position.y = 0.05;
+      rMossPad.receiveShadow = true;
+
+      const rTree1 = createOrganicTree({ foliageColor: '#2d6a4f', scale: 1.05, timeUniform: mortalTime });
+      rTree1.position.set(-1.7, 0.08, -1.4);
+      const rTree2 = createOrganicTree({ foliageColor: '#40916c', scale: 0.88, timeUniform: mortalTime });
+      rTree2.position.set(1.6, 0.08, -1.6);
+
+      const rRockGeo = new THREE.IcosahedronGeometry(0.95, 2);
+      const rRockPos = rRockGeo.attributes.position;
+      for (let i = 0; i < rRockPos.count; i++) {
+        const vx = rRockPos.getX(i);
+        const vy = rRockPos.getY(i);
+        const vz = rRockPos.getZ(i);
+        const n = 0.82 + 0.28 * Math.sin(vx * 3.1 + vz * 2.7) * Math.cos(vy * 3.5);
+        rRockPos.setXYZ(i, vx * n * 1.35, vy * n * 0.62, vz * n * 1.1);
+      }
+      rRockGeo.computeVertexNormals();
       const rRock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.85, 0),
+        rRockGeo,
         new THREE.MeshStandardMaterial({ map: getStoneTexture('#6c757d', '#495057'), roughness: 0.9 })
       );
-      rRock.scale.set(1.4, 0.6, 1.1);
-      rRock.position.set(0, 0.25, -1.0);
+      rRock.position.set(0, 0.28, -1.05);
+      rRock.castShadow = true;
+      rRock.receiveShadow = true;
+
+      // Flores silvestres alrededor de la roca
+      const rFlowerMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.5 });
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2;
+        const rad = 1.35 + (i % 2) * 0.45;
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), rFlowerMat);
+        fl.position.set(Math.cos(ang) * rad, 0.14, Math.sin(ang) * rad * 0.85 - 0.3);
+        repentGroup.add(fl);
+      }
+
       const repentFig = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#cbd5e1',
@@ -1618,36 +1732,86 @@ export function buildInteriorScene(stationId) {
         scale: 1.0
       });
       poseKneelPray(repentFig);
-      repentGroup.add(rTree1, rTree2, rRock, repentFig.group, createLightShaft(0, 4, 0, 0.7, 1.8, 8, '#ffe89c', 0.14));
+      repentFig.group.position.set(0, 0.08, 0.05);
+
+      const repentLight = new THREE.PointLight('#ffe89c', 1.4, 8, 2);
+      repentLight.position.set(0, 3.2, 0);
+
+      // Partículas suaves de paz ascendiendo en oración
+      const rpCount = 45;
+      const rpPos = new Float32Array(rpCount * 3);
+      for (let i = 0; i < rpCount; i++) {
+        const a = (i / rpCount) * Math.PI * 2;
+        const rad = 0.4 + (i % 5) * 0.25;
+        rpPos[i * 3] = Math.cos(a) * rad;
+        rpPos[i * 3 + 1] = 0.3 + (i / rpCount) * 3.8;
+        rpPos[i * 3 + 2] = Math.sin(a) * rad;
+      }
+      const rpGeo = new THREE.BufferGeometry();
+      rpGeo.setAttribute('position', new THREE.BufferAttribute(rpPos, 3));
+      const repentMotes = new THREE.Points(
+        rpGeo,
+        new THREE.PointsMaterial({ color: '#fef3c7', size: 0.075, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+
+      repentGroup.add(
+        rMossPad,
+        rTree1,
+        rTree2,
+        rRock,
+        repentFig.group,
+        repentLight,
+        repentMotes,
+        makeSoftBeam(0, 4.0, 0, 0.65, 1.75, 8.0, '#ffe89c', 0.16)
+      );
       root.add(repentGroup);
 
-      // 2. Bautismo por inmersión: bautisterio con columnas, suelo de mármol y plantas
+      // 2. Bautismo por inmersión: bautisterio de mármol con escalones, borde moldurado, arco y agua GLSL
       const bapGroup = new THREE.Group();
       bapGroup.position.set(-3.2, 0, -1);
-      const bapPad = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.0, 3.2, 0.16, 32),
-        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#e9ecef', '#cbd5e1'), roughness: 0.25 })
-      );
+      const marbleLightMat = new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8f9fa', '#cbd5e1'), roughness: 0.22 });
+      const marbleBaseMat = new THREE.MeshStandardMaterial({ map: getMarbleTexture('#e9ecef', '#cbd5e1'), roughness: 0.25 });
+      const bapGoldMat = new THREE.MeshStandardMaterial({ color: '#d4af37', roughness: 0.28, metalness: 0.8 });
+
+      const bapPad = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.25, 0.16, 32), marbleBaseMat);
       bapPad.position.y = 0.08;
       bapPad.receiveShadow = true;
-      const font = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.7, 1.5, 0.8, 24),
-        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8f9fa', '#cbd5e1'), roughness: 0.25 })
-      );
+
+      // Escalones frontales hacia la pila
+      [0, 1].forEach((s) => {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(1.4 - s * 0.15, 0.14, 0.45), marbleLightMat);
+        step.position.set(0, 0.22 + s * 0.14, 1.72 - s * 0.3);
+        step.receiveShadow = true;
+        bapGroup.add(step);
+      });
+
+      const font = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.55, 0.82, 28), marbleLightMat);
       font.position.y = 0.45;
       font.castShadow = true;
-      const water = new THREE.Mesh(
-        new THREE.CircleGeometry(1.55, 24),
-        new THREE.MeshStandardMaterial({ color: '#48cae4', emissive: '#0077b6', emissiveIntensity: 0.35 })
-      );
+      font.receiveShadow = true;
+
+      const fontRim = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.09, 10, 32), marbleLightMat);
+      fontRim.rotation.x = Math.PI / 2;
+      fontRim.position.y = 0.86;
+
+      const fontGoldTrim = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.03, 8, 32), bapGoldMat);
+      fontGoldTrim.rotation.x = Math.PI / 2;
+      fontGoldTrim.position.y = 0.62;
+
+      const water = new THREE.Mesh(new THREE.CircleGeometry(1.62, 32), makeCalmWaterMat('#0284c7', '#67e8f9'));
       water.rotation.x = -Math.PI / 2;
-      water.position.y = 0.86;
-      [-2.1, 2.1].forEach((px) => {
-        const col = createPillar(4.2, 0.2, '#f8f9fa', '#e2e8f0');
-        col.position.set(px, 0.15, -1.6);
+      water.position.y = 0.85;
+
+      [-2.15, 2.15].forEach((px) => {
+        const col = createPillar(4.1, 0.21, '#f8f9fa', '#e2e8f0');
+        col.position.set(px, 0.16, -1.65);
         bapGroup.add(col);
       });
-      // Bautizador (detrás a la derecha, mirando al frente): brazo derecho a la escuadra hacia afuera, izquierdo sosteniendo muñeca
+      // Dintel / arco superior del bautisterio
+      const bapArch = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.14, 10, 28, Math.PI), marbleLightMat);
+      bapArch.position.set(0, 4.2, -1.65);
+      bapGroup.add(bapArch);
+
       const baptizer = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#f8fafc',
@@ -1663,7 +1827,6 @@ export function buildInteriorScene(stationId) {
       baptizer.leftArm.shoulder.rotation.set(-0.95, 0, -0.25);
       baptizer.leftArm.elbow.rotation.x = -0.35;
 
-      // Candidato (delante a la izquierda, ligeramente de costado): brazo izquierdo sostenido y mano derecha tapando la nariz
       const candidate = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#f8fafc',
@@ -1678,20 +1841,60 @@ export function buildInteriorScene(stationId) {
       candidate.leftArm.elbow.rotation.x = -0.55;
       candidate.rightArm.shoulder.rotation.set(-1.35, 0, 0.32);
       candidate.rightArm.elbow.rotation.x = -1.55;
-      bapGroup.add(bapPad, font, water, baptizer.group, candidate.group);
+      bapGroup.add(bapPad, font, fontRim, fontGoldTrim, water, baptizer.group, candidate.group);
       root.add(bapGroup);
 
-      // 3. Don del Espíritu Santo: salón de capilla con alfombra, púlpito, poseedores rectos y manos sobre la cabeza
+      // 3. Don del Espíritu Santo: salón de capilla con alfombra, silla real tapizada, mesa sacramental y símbolo del Espíritu
       const confirmGroup = new THREE.Group();
       confirmGroup.position.set(3.4, 0, 0.5);
       const chapelRug = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32),
-        new THREE.MeshStandardMaterial({ color: '#4a2c2a', roughness: 0.9 })
+        new THREE.CylinderGeometry(2.65, 2.65, 0.08, 32),
+        new THREE.MeshStandardMaterial({ color: '#5c2626', roughness: 0.88 })
       );
       chapelRug.position.y = 0.04;
       chapelRug.receiveShadow = true;
-      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.65), new THREE.MeshStandardMaterial({ color: '#6c757d' }));
-      chair.position.y = 0.24;
+      const rugBorder = new THREE.Mesh(
+        new THREE.TorusGeometry(2.6, 0.045, 8, 36),
+        new THREE.MeshStandardMaterial({ color: '#d4af37', roughness: 0.45, metalness: 0.5 })
+      );
+      rugBorder.rotation.x = Math.PI / 2;
+      rugBorder.position.y = 0.08;
+
+      // Silla de capilla tallada (patas de madera, asiento y respaldo tapizado)
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 0.55 });
+      const velvetMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.8 });
+      const chairGroup = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.54), velvetMat);
+      seat.position.y = 0.46;
+      seat.castShadow = true;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.52, 0.08), velvetMat);
+      back.position.set(0, 0.74, -0.23);
+      back.castShadow = true;
+      [[-0.23, -0.22], [0.23, -0.22], [-0.23, 0.22], [0.23, 0.22]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.44, 6), woodMat);
+        leg.position.set(lx, 0.22, lz);
+        chairGroup.add(leg);
+      });
+      chairGroup.add(seat, back);
+
+      // Pequeño púlpito / mesa lateral con escrituras
+      const pulpit = new THREE.Group();
+      pulpit.position.set(1.55, 0.08, -1.15);
+      pulpit.rotation.y = -0.35;
+      const pBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.02, 0.42), woodMat);
+      pBody.position.y = 0.51;
+      pBody.castShadow = true;
+      const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.52), woodMat);
+      pTop.position.y = 1.04;
+      pTop.rotation.x = 0.12;
+      const scriptureBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.05, 0.22),
+        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 })
+      );
+      scriptureBook.position.set(0, 1.09, 0);
+      scriptureBook.rotation.x = 0.12;
+      pulpit.add(pBody, pTop, scriptureBook);
+
       const seated = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#f8fafc',
@@ -1703,7 +1906,6 @@ export function buildInteriorScene(stationId) {
       poseSit(seated);
       seated.group.position.set(0, 0.1, 0);
 
-      // Poseedores del sacerdocio completamente rectos con manos apoyadas sobre la coronilla (sin atravesar la cabeza)
       const elder1 = createRealisticCharacter({
         archetype: 'male',
         robeColor: '#1e293b',
@@ -1734,46 +1936,164 @@ export function buildInteriorScene(stationId) {
       elder2.rightArm.shoulder.rotation.set(-1.78, 0, 0.20);
       elder2.rightArm.elbow.rotation.x = 0.35;
 
-      confirmGroup.add(chapelRug, chair, seated.group, elder1.group, elder2.group);
+      // Paloma blanca luminosa y haz suave simbolizando el don del Espíritu Santo
+      const doveGroup = new THREE.Group();
+      doveGroup.position.set(0, 2.75, 0);
+      const doveMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#bae6fd',
+        emissiveIntensity: 0.65,
+        roughness: 0.3,
+        side: THREE.DoubleSide
+      });
+      const dBody = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), doveMat);
+      dBody.scale.set(0.8, 0.75, 1.8);
+      const dWingShape = new THREE.Shape();
+      dWingShape.moveTo(0, 0);
+      dWingShape.quadraticCurveTo(0.22, 0.12, 0.42, 0.02);
+      dWingShape.quadraticCurveTo(0.22, -0.06, 0, -0.08);
+      dWingShape.closePath();
+      const dWingRGeo = new THREE.ShapeGeometry(dWingShape, 6);
+      dWingRGeo.rotateX(-Math.PI / 2);
+      const dWingLGeo = dWingRGeo.clone();
+      dWingLGeo.scale(-1, 1, 1);
+      const dWingL = new THREE.Mesh(dWingLGeo, doveMat);
+      dWingL.position.x = -0.04;
+      const dWingR = new THREE.Mesh(dWingRGeo, doveMat);
+      dWingR.position.x = 0.04;
+      doveGroup.add(dBody, dWingL, dWingR);
+
+      const spiritLight = new THREE.PointLight('#bae6fd', 1.25, 7, 2);
+      spiritLight.position.set(0, 2.9, 0);
+
+      confirmGroup.add(
+        chapelRug,
+        rugBorder,
+        chairGroup,
+        pulpit,
+        seated.group,
+        elder1.group,
+        elder2.group,
+        doveGroup,
+        spiritLight,
+        makeSoftBeam(0, 2.6, 0, 0.35, 1.15, 4.2, '#e0f2fe', 0.13)
+      );
       root.add(confirmGroup);
 
-      // 4. Familia entrando al Templo: jardines del templo, cipreses, espejo de agua y camino de piedra
+      // 4. Familia entrando al Templo: arquitectura escalonada, ventanales iluminados, ángel Moroni, espejo de agua y jardines
       const templeGroup = new THREE.Group();
       templeGroup.position.set(10.0, 0, -2.5);
       const tMat = new THREE.MeshStandardMaterial({
-        color: '#e5e7eb',
-        map: getMarbleTexture('#e5e7eb', '#cbd5e1'),
+        color: '#f1f5f9',
+        map: getMarbleTexture('#f8fafc', '#cbd5e1'),
         emissive: '#ffd97d',
-        emissiveIntensity: 0.03,
-        roughness: 0.45
+        emissiveIntensity: 0.04,
+        roughness: 0.35
       });
-      const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 3.0), tMat);
-      tBase.position.y = 1.3;
+      const tWinMat = new THREE.MeshStandardMaterial({
+        color: '#fef3c7',
+        emissive: '#fbbf24',
+        emissiveIntensity: 0.75,
+        roughness: 0.2
+      });
+      const tGoldMat = new THREE.MeshStandardMaterial({
+        color: '#fbbf24',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.35,
+        roughness: 0.22,
+        metalness: 0.88
+      });
+
+      // Podio escalonado del templo
+      const tPlinth1 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.22, 3.8), tMat);
+      tPlinth1.position.y = 0.11;
+      tPlinth1.receiveShadow = true;
+      const tPlinth2 = new THREE.Mesh(new THREE.BoxGeometry(4.75, 0.22, 3.35), tMat);
+      tPlinth2.position.y = 0.33;
+      tPlinth2.receiveShadow = true;
+
+      const tBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.7, 3.0), tMat);
+      tBase.position.y = 1.78;
       tBase.castShadow = true;
       tBase.receiveShadow = true;
+
+      // Cornisa superior
+      const tCornice = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.24, 3.25), tMat);
+      tCornice.position.y = 3.2;
+
+      // Pilastras y ventanales arqueados en la fachada
+      [-1.75, -0.95, 0.95, 1.75].forEach((px) => {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.75, 3.12), tMat);
+        pilaster.position.set(px, 1.78, 0);
+        templeGroup.add(pilaster);
+      });
+      [-1.35, 1.35].forEach((wx) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.55, 3.06), tWinMat);
+        win.position.set(wx, 1.85, 0);
+        templeGroup.add(win);
+      });
+
+      // Puertas dobles con marco dorado e iluminación cálida
+      const tDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.65, 0.16), tGoldMat);
+      tDoorFrame.position.set(0, 1.25, 1.5);
       const tDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 1.45, 0.12),
-        new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.6 })
+        new THREE.BoxGeometry(0.86, 1.52, 0.18),
+        new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.45 })
       );
-      tDoor.position.set(0, 0.72, 1.51);
-      const tTower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 1.1), tMat);
-      tTower.position.y = 3.9;
-      tTower.castShadow = true;
-      const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.9, 4), tMat);
-      tSpire.position.y = 6.2;
+      tDoor.position.set(0, 1.2, 1.51);
+
+      // Torre escalonada en 2 cuerpos + aguja esbelta + Ángel Moroni dorado
+      const tTower1 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.9, 1.35), tMat);
+      tTower1.position.y = 4.25;
+      tTower1.castShadow = true;
+      const tTowerWin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.15, 1.4), tWinMat);
+      tTowerWin.position.y = 4.3;
+      const tTower2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.95), tMat);
+      tTower2.position.y = 5.85;
+      tTower2.castShadow = true;
+      const tSpire = new THREE.Mesh(new THREE.ConeGeometry(0.56, 2.0, 4), tMat);
+      tSpire.position.y = 7.5;
       tSpire.rotation.y = Math.PI / 4;
 
+      // Estatua dorada de Moroni en la cima
+      const moroni = new THREE.Group();
+      moroni.position.y = 8.68;
+      const mBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.22, 4, 8), tGoldMat);
+      const mHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tGoldMat);
+      mHead.position.y = 0.2;
+      const mTrumpet = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.24, 6), tGoldMat);
+      mTrumpet.rotation.x = Math.PI / 2.2;
+      mTrumpet.position.set(0, 0.18, 0.15);
+      moroni.add(mBody, mHead, mTrumpet);
+
+      const templeLight = new THREE.PointLight('#fef3c7', 1.5, 12, 2);
+      templeLight.position.set(0, 3.2, 2.5);
+
       const walkway = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 0.06, 5.5),
+        new THREE.BoxGeometry(1.7, 0.08, 5.5),
         new THREE.MeshStandardMaterial({ map: getStoneTexture('#cbd5e1', '#94a3b8') })
       );
-      walkway.position.set(0, 0.03, 3.6);
+      walkway.position.set(0, 0.04, 3.9);
       walkway.receiveShadow = true;
 
-      // Cipreses y flores alrededor del templo
-      [-2.8, 2.8].forEach((tx) => {
-        const tree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 0.9 });
-        tree.position.set(tx, 0, 1.5);
+      // Espejo de agua reflectante frente al templo y cipreses
+      const poolBorder = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.14, 3.8),
+        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#e2e8f0', '#94a3b8'), roughness: 0.35 })
+      );
+      poolBorder.position.set(-1.95, 0.07, 4.2);
+      const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 3.55), makeCalmWaterMat('#0ea5e9', '#bae6fd'));
+      poolWater.rotation.x = -Math.PI / 2;
+      poolWater.position.set(-1.95, 0.15, 4.2);
+
+      const poolBorderR = poolBorder.clone();
+      poolBorderR.position.x = 1.95;
+      const poolWaterR = poolWater.clone();
+      poolWaterR.position.x = 1.95;
+
+      [-3.1, 3.1].forEach((tx) => {
+        const tree = createOrganicTree({ foliageColor: '#2d6a4f', scale: 0.95, timeUniform: mortalTime });
+        tree.position.set(tx, 0, 1.8);
         templeGroup.add(tree);
       });
 
@@ -1803,7 +2123,28 @@ export function buildInteriorScene(stationId) {
         emissiveIntensity: 0.04,
         scale: 0.65
       });
-      templeGroup.add(tBase, tDoor, tTower, tSpire, walkway, dad.group, mom.group, child.group);
+      templeGroup.add(
+        tPlinth1,
+        tPlinth2,
+        tBase,
+        tCornice,
+        tDoorFrame,
+        tDoor,
+        tTower1,
+        tTowerWin,
+        tTower2,
+        tSpire,
+        moroni,
+        templeLight,
+        walkway,
+        poolBorder,
+        poolWater,
+        poolBorderR,
+        poolWaterR,
+        dad.group,
+        mom.group,
+        child.group
+      );
       root.add(templeGroup);
 
       // Indicadores visuales de flujo entre las 4 etapas de la Vida Terrenal
@@ -1830,14 +2171,28 @@ export function buildInteriorScene(stationId) {
       };
 
       animatables.push((t) => {
+        mortalTime.value = t;
+
+        // Oración: respiración y movimiento sutil de cabeza + partículas de paz
+        repentFig.head.rotation.x = 0.25 + Math.sin(t * 1.1) * 0.05;
+        repentMotes.rotation.y = t * 0.25;
+        repentMotes.position.y = Math.sin(t * 0.9) * 0.15;
+
+        // Paloma del Espíritu Santo: aleteo suave y flotación serena
+        doveGroup.position.y = 2.75 + Math.sin(t * 1.8) * 0.08;
+        const dFlap = Math.sin(t * 6.5) * 0.35;
+        dWingL.rotation.z = dFlap;
+        dWingR.rotation.z = -dFlap;
+
+        // Familia caminando hacia el templo por el sendero
         const cycle = t % 7.0;
         const walking = cycle < 5.0;
         const p = walking ? THREE.MathUtils.smoothstep(cycle, 0.0, 5.0) : 1.0;
-        const z = 5.4 - p * 3.3;
+        const z = 5.8 - p * 3.5;
 
-        dad.group.position.set(-0.55, 0, z);
-        mom.group.position.set(0.55, 0, z);
-        child.group.position.set(0, 0, z + 0.35);
+        dad.group.position.set(-0.52, 0.08, z);
+        mom.group.position.set(0.52, 0.08, z);
+        child.group.position.set(0, 0.08, z + 0.32);
         dad.group.rotation.y = Math.PI;
         mom.group.rotation.y = Math.PI;
         child.group.rotation.y = Math.PI;
