@@ -8,50 +8,50 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { STATIONS, CAMERA_PRESETS } from '../data/planData.js';
 import { buildInteriorScene } from './interiors.js';
 
-// Encuadres calculados por etapa interior para mostrar la escena completa sin obstrucciones
+// Encuadres panorámicos calculados por etapa interior para ver todo el escenario completo
 const INTERIOR_CAMERAS = {
-  premortal: { pos: [0, 6.4, 15.8], lookAt: [0, 2.2, -1.5] },
-  rebellion: { pos: [0, 3.0, 20.5], lookAt: [0, 1.4, -0.5] },
-  creation: { pos: [0, 5.4, 13.8], lookAt: [0, 3.0, -1.0] },
-  fall: { pos: [0, 6.6, 16.4], lookAt: [0, 1.6, 0.2] },
-  veil: { pos: [0, 5.2, 15.2], lookAt: [0, 2.0, -1.0] },
-  mortal: { pos: [0, 7.8, 21.0], lookAt: [0, 1.8, -0.5] },
-  atonement: { pos: [0, 7.6, 21.5], lookAt: [0, 2.0, -0.5] },
-  'spirit-paradise': { pos: [0, 6.2, 14.6], lookAt: [0, 1.8, -1.2] },
-  'spirit-prison': { pos: [0, 6.0, 15.8], lookAt: [0, 1.8, -1.0] },
-  resurrection: { pos: [0, 6.8, 17.2], lookAt: [0, 2.2, -1.2] },
-  celestial: { pos: [0, 7.2, 17.8], lookAt: [0, 2.4, -1.5] },
-  terrestrial: { pos: [0, 6.4, 16.2], lookAt: [0, 2.0, -1.2] },
-  telestial: { pos: [0, 6.2, 16.0], lookAt: [0, 2.0, -1.2] },
-  'outer-darkness': { pos: [0, 6.4, 16.6], lookAt: [0, 1.8, -1.2] }
+  premortal: { pos: [0, 8.8, 22.5], lookAt: [0, 2.2, -1.5] },
+  rebellion: { pos: [0, 3.8, 26.0], lookAt: [0, 1.2, -0.5] },
+  creation: { pos: [0, 7.2, 18.8], lookAt: [0, 3.2, -1.0] },
+  fall: { pos: [0, 8.8, 22.2], lookAt: [0, 1.8, 0.2] },
+  veil: { pos: [0, 7.2, 21.0], lookAt: [0, 2.0, -1.0] },
+  mortal: { pos: [0, 10.2, 27.5], lookAt: [0, 1.8, -0.5] },
+  atonement: { pos: [0, 10.0, 28.0], lookAt: [0, 2.0, -0.5] },
+  'spirit-paradise': { pos: [0, 8.6, 21.5], lookAt: [0, 1.8, -1.0] },
+  'spirit-prison': { pos: [0, 8.4, 22.0], lookAt: [0, 1.8, -1.0] },
+  resurrection: { pos: [0, 9.2, 23.8], lookAt: [0, 2.4, -1.2] },
+  celestial: { pos: [0, 9.6, 24.5], lookAt: [0, 2.6, -1.5] },
+  terrestrial: { pos: [0, 8.8, 22.8], lookAt: [0, 2.2, -1.2] },
+  telestial: { pos: [0, 8.6, 22.5], lookAt: [0, 2.2, -1.2] },
+  'outer-darkness': { pos: [0, 8.8, 23.0], lookAt: [0, 2.0, -1.2] }
 };
 
-// Encuadres específicos para cada sub-etapa interna (Creación, Vida Terrenal, Expiación y Paraíso Espiritual)
+// Encuadres panorámicos para cada sub-etapa interna (Creación, Vida Terrenal, Expiación y Paraíso Espiritual)
 const INTERIOR_SUBSTEP_CAMERAS = {
   creation: [
-    { pos: [-2.4, 5.4, 13.4], lookAt: [0, 3.1, -1.0] },
-    { pos: [2.4, 5.2, 13.4], lookAt: [0, 3.1, -1.0] },
-    { pos: [0.0, 6.0, 13.6], lookAt: [0, 3.2, -1.0] },
-    { pos: [-2.2, 5.8, 14.0], lookAt: [0, 3.2, -1.0] },
-    { pos: [2.5, 5.0, 12.8], lookAt: [0, 3.1, -1.0] },
-    { pos: [0.0, 4.8, 12.4], lookAt: [0, 3.0, -1.0] }
+    { pos: [-3.2, 7.0, 18.6], lookAt: [0, 3.2, -1.0] },
+    { pos: [3.2, 6.8, 18.6], lookAt: [0, 3.2, -1.0] },
+    { pos: [0.0, 7.6, 18.8], lookAt: [0, 3.3, -1.0] },
+    { pos: [-3.0, 7.4, 19.2], lookAt: [0, 3.3, -1.0] },
+    { pos: [3.4, 6.6, 18.0], lookAt: [0, 3.2, -1.0] },
+    { pos: [0.0, 6.4, 17.6], lookAt: [0, 3.1, -1.0] }
   ],
   mortal: [
-    { pos: [-9.5, 4.2, 9.6], lookAt: [-9.5, 1.4, 0.8] },
-    { pos: [-3.2, 4.4, 8.2], lookAt: [-3.2, 1.4, -1.0] },
-    { pos: [3.4, 4.2, 9.2], lookAt: [3.4, 1.4, 0.5] },
-    { pos: [10.0, 5.8, 11.4], lookAt: [10.0, 2.5, -2.5] }
+    { pos: [-9.5, 5.8, 14.2], lookAt: [-9.5, 1.5, 0.5] },
+    { pos: [-3.2, 6.0, 13.0], lookAt: [-3.2, 1.5, -1.0] },
+    { pos: [3.4, 5.8, 13.8], lookAt: [3.4, 1.5, 0.5] },
+    { pos: [10.0, 7.6, 16.5], lookAt: [10.0, 2.8, -2.5] }
   ],
   atonement: [
-    { pos: [-10.5, 4.2, 9.4], lookAt: [-10.5, 1.4, 0.8] },
-    { pos: [-3.8, 4.6, 9.2], lookAt: [-3.8, 1.6, -0.5] },
-    { pos: [3.8, 5.2, 10.2], lookAt: [3.8, 2.4, -0.5] },
-    { pos: [10.5, 4.4, 9.8], lookAt: [10.5, 1.6, 0.8] }
+    { pos: [-10.5, 5.8, 14.0], lookAt: [-10.5, 1.5, 0.8] },
+    { pos: [-3.8, 6.2, 13.8], lookAt: [-3.8, 1.8, -0.5] },
+    { pos: [3.8, 7.0, 15.2], lookAt: [3.8, 2.6, -0.5] },
+    { pos: [10.5, 6.0, 14.4], lookAt: [10.5, 1.8, 0.8] }
   ],
   'spirit-paradise': [
-    { pos: [0, 6.2, 14.6], lookAt: [0, 1.8, -1.2] },
-    { pos: [-4.5, 4.6, 9.8], lookAt: [-4.5, 1.7, -0.5] },
-    { pos: [4.8, 4.6, 10.4], lookAt: [4.8, 1.8, -0.2] }
+    { pos: [0, 8.6, 21.5], lookAt: [0, 1.8, -1.0] },
+    { pos: [-4.5, 6.2, 14.2], lookAt: [-4.5, 1.8, -0.5] },
+    { pos: [4.8, 6.2, 14.8], lookAt: [4.8, 1.9, -0.2] }
   ]
 };
 
@@ -1020,15 +1020,15 @@ export class PlanScene {
         ? '#0a1f18'
         : '#081126';
     this.scene.background = new THREE.Color(bgHex);
-    this.scene.fog = new THREE.FogExp2(bgHex, 0.012);
+    this.scene.fog = new THREE.FogExp2(bgHex, 0.0085);
 
     this.controls.minDistance = 1.2;
-    this.controls.maxDistance = 38;
+    this.controls.maxDistance = 48;
 
     // Encuadre calculado por etapa o sub-etapa inicial
     const subCam =
       focusSubStep !== null ? INTERIOR_SUBSTEP_CAMERAS[stationId]?.[focusSubStep] : null;
-    const baseCam = subCam || INTERIOR_CAMERAS[stationId] || { pos: [0, 7.2, 16.5], lookAt: [0, 1.8, -1.5] };
+    const baseCam = subCam || INTERIOR_CAMERAS[stationId] || { pos: [0, 8.8, 22.5], lookAt: [0, 2.0, -1.2] };
     this.camera.position.set(...baseCam.pos);
     this.controls.target.set(...baseCam.lookAt);
     this.camTransition.active = false;
@@ -1065,7 +1065,7 @@ export class PlanScene {
     }
   }
 
-  exitInterior() {
+  exitInterior({ returnToStation = null } = {}) {
     if (!this.isInsideStation) return;
     while (this.interiorGroup.children.length > 0) {
       this.interiorGroup.remove(this.interiorGroup.children[0]);
@@ -1086,6 +1086,17 @@ export class PlanScene {
     this.scene.fog = new THREE.FogExp2('#050814', 0.0055);
     this.controls.minDistance = 7;
     this.controls.maxDistance = 120;
+
+    if (returnToStation) {
+      const st = STATIONS.find((s) => s.id === returnToStation);
+      if (st) {
+        this.camera.position.set(...st.camPos);
+        this.controls.target.set(...st.lookAt);
+        this.camTransition.active = false;
+        this.controls.update();
+        return;
+      }
+    }
     this.setPresetView('overview');
   }
 

@@ -250,21 +250,34 @@ async function runSubStepsAuto(subSteps, text, runId) {
   return waitCancellable(Math.min(2000, Math.round(stepMs * 0.65)), runId);
 }
 
-async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInterior = tourPlaying } = {}) {
+async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInterior = tourPlaying, macroApproach = true } = {}) {
   tourIndex = (idx + TOUR_SEQUENCE.length) % TOUR_SEQUENCE.length;
   const stId = TOUR_SEQUENCE[tourIndex];
   const st = STATIONS.find((s) => s.id === stId);
   if (!st) return { cancelled: true };
 
-  // Entrar al interior de la etapa con encuadre calculado (y en sub-etapa 0 si tiene etapas internas)
-  const subSteps = scene3D.enterStation(st.id, { focusSubStep: 0 });
-  scene3D.setSoulAtStation(st.id);
+  // 1. Si estamos dentro de otra etapa, salir al mapa general desde la etapa previa
+  if (scene3D.isInsideStation) {
+    scene3D.exitInterior({ returnToStation: scene3D.currentInteriorId });
+  }
+  setTourLockUI(lockInterior);
   renderInspector(st);
+  const text = showTourNarration(st, tourIndex);
+
+  // 2. En la vista general, acercarse suavemente a la etapa en el mapa antes de ingresar
+  scene3D.setSoulAtStation(st.id);
+  scene3D.focusStation(st.id);
+  if (macroApproach) {
+    const approachOk = await waitCancellable(1700, runId);
+    if (!approachOk || runId !== tourRunId) return { cancelled: true };
+  }
+
+  // 3. Ingresar al interior de la etapa con encuadre panorámico completo (y en sub-etapa 0 si tiene etapas internas)
+  const subSteps = scene3D.enterStation(st.id, { focusSubStep: 0 });
   setTourLockUI(lockInterior);
   if (subSteps && subSteps.length > 0) {
     highlightSubStep(0);
   }
-  const text = showTourNarration(st, tourIndex);
 
   if (!narrate) return { cancelled: false };
 
@@ -276,6 +289,15 @@ async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInter
 
   const [result, subOk] = await Promise.all([narrationPromise, subStepsPromise]);
   if (result.cancelled || !subOk || runId !== tourRunId) return { cancelled: true };
+
+  // 4. Al terminar la etapa en el tour continuo, salir al mapa para dirigirse a la siguiente
+  if (lockInterior && tourPlaying && runId === tourRunId) {
+    scene3D.exitInterior({ returnToStation: st.id });
+    setTourLockUI(true);
+    const exitOk = await waitCancellable(650, runId);
+    if (!exitOk || runId !== tourRunId) return { cancelled: true };
+  }
+
   return { cancelled: false };
 }
 
@@ -286,14 +308,22 @@ async function startTour() {
   btnTourPlay.textContent = '⏸ Pausar Tour';
   setTourLockUI(true);
 
+  // Mostrar primero la vista general completa del Plan de Salvación
+  if (scene3D.isInsideStation) {
+    scene3D.exitInterior();
+  } else {
+    scene3D.setPresetView('overview');
+  }
+  const overviewOk = await waitCancellable(1600, runId);
+  if (!overviewOk || !tourPlaying || runId !== tourRunId) return;
+
   let step = tourIndex;
   while (tourPlaying && runId === tourRunId) {
-    const res = await goToTourStep(step, { narrate: true, runId, lockInterior: true });
+    const res = await goToTourStep(step, { narrate: true, runId, lockInterior: true, macroApproach: true });
     if (res.cancelled || !tourPlaying || runId !== tourRunId) break;
-    const ok = await waitCancellable(900, runId);
-    if (!ok || !tourPlaying || runId !== tourRunId) break;
     step = (tourIndex + 1) % TOUR_SEQUENCE.length;
     if (step === 0) {
+      scene3D.setPresetView('overview');
       stopTour();
       break;
     }
