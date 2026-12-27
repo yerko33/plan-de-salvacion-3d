@@ -2633,25 +2633,143 @@ export function buildInteriorScene(stationId) {
       // Línea temporal de la Expiación con escenario de piedra de Jerusalén de Blender
       loadStageGLB('models/stage_atonement.glb', root);
 
-      // 1. Getsemaní
+      const atonementTime = { value: 0 };
+
+      // Helper para haces de luz volumétricos Fresnel suaves
+      const makeAtoneBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.16) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: atonementTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+              float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.3, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 12.0 + uTime * 0.8);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 22, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
+
+      // 1. Getsemaní: huerto de olivos antiguos, roca de oración, Jesús orando y ángel confortador (Lucas 22:43)
       const geth = new THREE.Group();
       geth.position.set(-10.5, 0, 1);
-      const olive = createDetailedTree({ foliageColor: '#3a5a40', scale: 1.1 });
-      olive.position.set(-1, 0, -1.5);
-      const jesusPray = createRealisticCharacter({ robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
+      const gethGrass = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.8, 3.1, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: '#334e32', map: getGrassTexture(), roughness: 0.92 })
+      );
+      gethGrass.position.y = 0.05;
+      gethGrass.receiveShadow = true;
+
+      const olive1 = createOrganicTree({ trunkColor: '#4a3525', foliageColor: '#4f6d4a', scale: 1.15, timeUniform: atonementTime, variant: 'knowledge' });
+      olive1.position.set(-1.35, 0.08, -1.55);
+      const olive2 = createOrganicTree({ trunkColor: '#4a3525', foliageColor: '#3f5a3c', scale: 0.92, timeUniform: atonementTime, variant: 'knowledge' });
+      olive2.position.set(1.55, 0.08, -1.75);
+
+      const gRockGeo = new THREE.IcosahedronGeometry(0.82, 2);
+      const gRockPos = gRockGeo.attributes.position;
+      for (let i = 0; i < gRockPos.count; i++) {
+        const vx = gRockPos.getX(i), vy = gRockPos.getY(i), vz = gRockPos.getZ(i);
+        const n = 0.84 + 0.25 * Math.sin(vx * 3.5 + vz * 2.4);
+        gRockPos.setXYZ(i, vx * n * 1.25, vy * n * 0.62, vz * n * 1.05);
+      }
+      gRockGeo.computeVertexNormals();
+      const gRock = new THREE.Mesh(gRockGeo, new THREE.MeshStandardMaterial({ map: getStoneTexture('#6c757d', '#495057'), roughness: 0.9 }));
+      gRock.position.set(0.15, 0.28, -0.95);
+      gRock.castShadow = true;
+      gRock.receiveShadow = true;
+
+      const jesusPray = createRealisticCharacter({ archetype: 'jesus', robeColor: '#f8f9fa', scale: 1.0, hasBeard: true, hasLongHair: true });
       poseKneelPray(jesusPray);
-      geth.add(olive, jesusPray.group, createLightShaft(0, 4, 0, 0.8, 2.2, 8, '#ffe89c', 0.14));
+      jesusPray.group.position.set(0, 0.08, 0.05);
+
+      const comfortAngel = createRealisticCharacter({
+        archetype: 'angel',
+        robeColor: '#fffbeb',
+        sashColor: '#fde68a',
+        emissive: '#fef08a',
+        emissiveIntensity: 0.25,
+        scale: 0.78,
+        hasWings: true,
+        isSpirit: true
+      });
+      comfortAngel.group.position.set(-0.95, 2.35, -0.35);
+      comfortAngel.group.lookAt(0, 0.6, 0.05);
+      comfortAngel.rightArm.shoulder.rotation.x = -0.85;
+      comfortAngel.leftArm.shoulder.rotation.x = -0.65;
+
+      const gethLight = new THREE.PointLight('#ffe89c', 1.4, 9, 2);
+      gethLight.position.set(-0.4, 3.2, -0.2);
+
+      geth.add(
+        gethGrass,
+        olive1,
+        olive2,
+        gRock,
+        jesusPray.group,
+        comfortAngel.group,
+        gethLight,
+        makeAtoneBeam(-0.3, 4.2, -0.1, 0.75, 2.0, 8.2, '#ffe89c', 0.16)
+      );
       root.add(geth);
 
-      // 2. Juicio ante Pilato: Pilato con Jesús, Barrabás y el pueblo judío
+      // 2. Juicio ante Pilato: estrado escalonado con columnas romanas, Pilato, Jesús, Barrabás y multitud
       const trial = new THREE.Group();
       trial.position.set(-3.8, 0, -0.5);
-      const dais = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 0.4, 1.4),
-        new THREE.MeshStandardMaterial({ map: getStoneTexture('#cbd5e1', '#94a3b8'), roughness: 0.7 })
-      );
-      dais.position.set(0, 0.2, -1.2);
+      const stoneTrialMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#cbd5e1', '#94a3b8'), roughness: 0.7 });
+      const daisStep = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.2, 1.9), stoneTrialMat);
+      daisStep.position.set(0, 0.1, -1.15);
+      daisStep.receiveShadow = true;
+      const dais = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.35, 1.45), stoneTrialMat);
+      dais.position.set(0, 0.35, -1.25);
       dais.receiveShadow = true;
+
+      // Columnas romanas y estandarte carmesí detrás de Pilato
+      [-1.15, 1.15].forEach((px) => {
+        const col = createPillar(3.6, 0.18, '#e2e8f0', '#cbd5e1');
+        col.position.set(px, 0.52, -1.75);
+        trial.add(col);
+      });
+      const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 1.3, 0.04),
+        new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.7 })
+      );
+      banner.position.set(0, 2.8, -1.75);
+      const bannerTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.08, 0.06),
+        new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.7, roughness: 0.3 })
+      );
+      bannerTrim.position.set(0, 3.45, -1.75);
+      trial.add(daisStep, dais, banner, bannerTrim);
 
       const pilate = createRealisticCharacter({
         archetype: 'male',
@@ -2661,7 +2779,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#3b281c',
         scale: 1.05
       });
-      pilate.group.position.set(0, 0.4, -1.2);
+      pilate.group.position.set(0, 0.52, -1.25);
       pilate.rightArm.shoulder.rotation.set(-0.9, 0, -0.35);
 
       const jesusTrial = createRealisticCharacter({
@@ -2687,10 +2805,10 @@ export function buildInteriorScene(stationId) {
       barabbas.group.position.set(0.85, 0, 0.35);
       barabbas.group.lookAt(0, 0, 2.2);
 
-      trial.add(dais, pilate.group, jesusTrial.group, barabbas.group);
+      trial.add(pilate.group, jesusTrial.group, barabbas.group);
 
-      // Pueblo judío frente al estrado
       const crowdColors = ['#78350f', '#475569', '#6b705c', '#582f0e', '#334155'];
+      const trialCrowd = [];
       [
         [-1.6, 2.0], [-0.8, 2.25], [0, 2.35], [0.85, 2.2], [1.65, 2.0]
       ].forEach(([cx, cz], idx) => {
@@ -2708,17 +2826,42 @@ export function buildInteriorScene(stationId) {
         citizen.group.lookAt(0, 0, -1.0);
         citizen.rightArm.shoulder.rotation.x = -1.6 + (idx % 2) * 0.25;
         trial.add(citizen.group);
+        trialCrowd.push(citizen);
       });
       root.add(trial);
 
-      // 3. Crucifixión con 2 mujeres y 1 hombre arrodillados bajo la cruz (rodillas en el suelo)
+      // 3. Crucifixión: colina rocosa del Gólgota, cruz con placa INRI, haz Fresnel y discípulos orando
       const crux = new THREE.Group();
       crux.position.set(3.8, 0, -0.5);
-      const woodMat = new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.9 });
-      const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.8, 0.26), woodMat);
-      vBeam.position.y = 2.4;
+
+      const golgothaGeo = new THREE.IcosahedronGeometry(1.75, 2);
+      const goPos = golgothaGeo.attributes.position;
+      for (let i = 0; i < goPos.count; i++) {
+        const vx = goPos.getX(i), vy = goPos.getY(i), vz = goPos.getZ(i);
+        const n = 0.85 + 0.22 * Math.sin(vx * 2.5 + vz * 2.8);
+        goPos.setXYZ(i, vx * n * 1.25, Math.max(-0.1, vy * 0.42), vz * n * 1.05);
+      }
+      golgothaGeo.computeVertexNormals();
+      const golgotha = new THREE.Mesh(
+        golgothaGeo,
+        new THREE.MeshStandardMaterial({ map: getStoneTexture('#57534e', '#44403c'), roughness: 0.92 })
+      );
+      golgotha.position.set(0, 0.08, -0.1);
+      golgotha.receiveShadow = true;
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#4a3222', roughness: 0.9 });
+      const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.9, 0.26), woodMat);
+      vBeam.position.y = 2.65;
+      vBeam.castShadow = true;
       const hBeam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 0.24), woodMat);
-      hBeam.position.y = 3.6;
+      hBeam.position.y = 3.95;
+      hBeam.castShadow = true;
+      const inriPlaque = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.22, 0.06),
+        new THREE.MeshStandardMaterial({ color: '#e7e5e4', roughness: 0.7 })
+      );
+      inriPlaque.position.set(0, 4.55, 0.14);
+
       const jesusCross = createRealisticCharacter({
         archetype: 'jesus',
         robeColor: '#f1f5f9',
@@ -2728,15 +2871,14 @@ export function buildInteriorScene(stationId) {
         hasBeard: true,
         hasLongHair: true
       });
-      jesusCross.group.position.set(0, 1.9, 0.22);
+      jesusCross.group.position.set(0, 2.25, 0.22);
       jesusCross.leftArm.shoulder.rotation.z = 1.45;
       jesusCross.rightArm.shoulder.rotation.z = -1.45;
 
-      // 2 mujeres y 1 hombre arrodillados bajo la cruz
       const kneelerSpecs = [
-        { x: -0.95, z: 1.05, gender: 'female', robe: '#475569' },
-        { x: 0.0, z: 1.25, gender: 'female', robe: '#6d597a' },
-        { x: 0.95, z: 1.05, gender: 'male', robe: '#5c4033' }
+        { x: -1.15, z: 1.45, gender: 'female', robe: '#475569' },
+        { x: 0.0, z: 1.7, gender: 'female', robe: '#6d597a' },
+        { x: 1.15, z: 1.45, gender: 'male', robe: '#5c4033' }
       ];
       kneelerSpecs.forEach((k) => {
         const person = createRealisticCharacter({
@@ -2754,19 +2896,46 @@ export function buildInteriorScene(stationId) {
         crux.add(person.group);
       });
 
-      crux.add(vBeam, hBeam, jesusCross.group);
+      crux.add(
+        golgotha,
+        vBeam,
+        hBeam,
+        inriPlaque,
+        jesusCross.group,
+        makeAtoneBeam(0, 4.6, 0, 0.85, 2.3, 8.6, '#fde68a', 0.12)
+      );
       root.add(crux);
 
-      // 4. Tumba vacía y Resurrección
+      // 4. Tumba vacía y Resurrección: sepulcro tallado con piedra rodada, luz interior, halo de gloria y partículas
       const resGroup = new THREE.Group();
       resGroup.position.set(10.5, 0, 1);
+      const tombStoneMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#adb5bd', '#64748b'), roughness: 0.86 });
+
       const tomb = new THREE.Mesh(
-        new THREE.SphereGeometry(1.9, 20, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: '#adb5bd', roughness: 0.9 })
+        new THREE.SphereGeometry(2.05, 22, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+        tombStoneMat
       );
-      tomb.position.set(0, 0, -1.2);
-      const tombLight = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
-      tombLight.position.set(0, 0.8, 0.65);
+      tomb.scale.set(1.1, 1.0, 0.95);
+      tomb.position.set(0, 0, -1.25);
+      tomb.castShadow = true;
+      tomb.receiveShadow = true;
+
+      // Marco de entrada del sepulcro y luz interior radiante
+      const tombFrame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.65, 0.35), tombStoneMat);
+      tombFrame.position.set(0, 0.82, 0.55);
+      const tombLight = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.95, 1.38),
+        new THREE.MeshBasicMaterial({ color: '#fef3c7' })
+      );
+      tombLight.position.set(0, 0.72, 0.74);
+
+      // Piedra circular rodada a un lado de la entrada
+      const rolledStone = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.28, 22), tombStoneMat);
+      rolledStone.rotation.x = Math.PI / 2;
+      rolledStone.rotation.z = -0.35;
+      rolledStone.position.set(-1.35, 0.82, 0.65);
+      rolledStone.castShadow = true;
+
       const saviorRisen = createRealisticCharacter({
         archetype: 'jesus',
         robeColor: '#ffffff',
@@ -2774,16 +2943,53 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.26,
         scale: 1.12,
         hasBeard: true,
         hasLongHair: true,
         isSpirit: true
       });
-      saviorRisen.group.position.set(0, 0, 1.5);
+      saviorRisen.group.position.set(0, 0, 1.65);
       saviorRisen.leftArm.shoulder.rotation.set(-0.4, 0, 0.65);
       saviorRisen.rightArm.shoulder.rotation.set(-0.4, 0, -0.65);
-      resGroup.add(tomb, tombLight, saviorRisen.group, createLightShaft(0, 4.5, 1.5, 1.1, 2.8, 9, '#fff3b0', 0.16));
+
+      const risenHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.25, 0.045, 10, 48),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.72 })
+      );
+      risenHalo.position.set(0, 1.45, 1.25);
+
+      const risenLight = new THREE.PointLight('#fef08a', 2.2, 11, 2);
+      risenLight.position.set(0, 2.2, 1.6);
+
+      // Partículas doradas ascendentes de victoria sobre la muerte
+      const rMoteCount = 60;
+      const rMotePos = new Float32Array(rMoteCount * 3);
+      for (let i = 0; i < rMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 0.5 + (i % 6) * 0.28;
+        rMotePos[i * 3] = Math.cos(a) * rad;
+        rMotePos[i * 3 + 1] = 0.3 + (i / rMoteCount) * 3.8;
+        rMotePos[i * 3 + 2] = 1.4 + Math.sin(a) * rad;
+      }
+      const rMoteGeo = new THREE.BufferGeometry();
+      rMoteGeo.setAttribute('position', new THREE.BufferAttribute(rMotePos, 3));
+      const risenMotes = new THREE.Points(
+        rMoteGeo,
+        new THREE.PointsMaterial({ color: '#fef3c7', size: 0.09, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+
+      resGroup.add(
+        tomb,
+        tombFrame,
+        tombLight,
+        rolledStone,
+        risenHalo,
+        risenLight,
+        risenMotes,
+        saviorRisen.group,
+        makeAtoneBeam(0, 4.5, 1.65, 1.0, 2.6, 9.0, '#fff3b0', 0.20)
+      );
       root.add(resGroup);
 
       // Indicadores visuales de flujo entre las 4 etapas de la Expiación
@@ -2807,6 +3013,20 @@ export function buildInteriorScene(stationId) {
           grp.scale.setScalar(i === idx ? 1.15 : 0.95);
         });
       };
+
+      animatables.push((t) => {
+        atonementTime.value = t;
+        jesusPray.head.rotation.x = 0.25 + Math.sin(t * 1.1) * 0.05;
+        comfortAngel.group.position.y = 2.35 + Math.sin(t * 1.6) * 0.10;
+        pilate.rightArm.shoulder.rotation.x = -0.9 + Math.sin(t * 1.2) * 0.10;
+        trialCrowd.forEach((c, idx) => {
+          c.rightArm.shoulder.rotation.x = -1.55 + Math.sin(t * 2.2 + idx) * 0.15;
+        });
+        risenHalo.rotation.z = t * 0.22;
+        risenMotes.rotation.y = t * 0.25;
+        risenMotes.position.y = Math.sin(t * 0.9) * 0.15;
+        risenLight.intensity = 2.0 + Math.sin(t * 1.8) * 0.35;
+      });
       break;
     }
 

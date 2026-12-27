@@ -505,12 +505,22 @@ export class PlanScene {
       miniFontWater.position.set(-1.05, -0.39, 0.45);
       group.add(plaza, templeBody, upperTier, spire, finial, miniPool, miniFont, miniFontWater);
     } else if (st.id === 'atonement') {
-      // Colina + Cruz de Luz radiante + anillo de gloria
+      // Colina + Cruz de Luz radiante + tumba vacía en miniatura + doble anillo de gloria
       const hill = new THREE.Mesh(
-        new THREE.ConeGeometry(r * 0.58, 1.1, 14),
+        new THREE.ConeGeometry(r * 0.62, 1.15, 16),
         new THREE.MeshStandardMaterial({ color: '#4a5d3f', roughness: 0.9 })
       );
-      hill.position.y = -1.2;
+      hill.position.y = -1.18;
+      const miniTomb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 })
+      );
+      miniTomb.position.set(0.75, -1.25, 0.55);
+      const miniTombGlow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.18, 10),
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      );
+      miniTombGlow.position.set(0.75, -1.06, 0.98);
       const vBar = new THREE.Mesh(
         new THREE.CylinderGeometry(0.15, 0.15, 4.4, 16),
         new THREE.MeshBasicMaterial({ color: '#fff8d6', transparent: true, opacity: 0.95 })
@@ -527,7 +537,12 @@ export class PlanScene {
         new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.72 })
       );
       ring.rotation.x = Math.PI / 2.4;
-      group.add(hill, vBar, hBar, ring);
+      const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.58, 0.04, 10, 40),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 })
+      );
+      innerRing.position.y = 0.95;
+      group.add(hill, miniTomb, miniTombGlow, vBar, hBar, ring, innerRing);
       group.userData.animRing = ring;
     } else if (st.id === 'spirit-paradise') {
       // Jardín paradisíaco con pabellón blanco y árboles
