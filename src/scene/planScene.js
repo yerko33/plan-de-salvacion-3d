@@ -630,10 +630,22 @@ export class PlanScene {
       group.add(resBase, tombArch, resOrb, resBeam, r1, r2);
       group.userData.animRing = r1;
     } else if (st.id === 'celestial') {
-      // Ciudadela de cristal y oro + 3 anillos concéntricos (3 grados de gloria)
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.5, 6), goldMat);
-      spire.position.y = 0.2;
-      group.add(spire);
+      // Ciudadela de cristal y oro + Sol radiante + 3 anillos concéntricos (3 grados de gloria)
+      const celBase = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.72, 0.34, 24), marbleMat);
+      celBase.position.y = -0.95;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.3, 6), goldMat);
+      spire.position.y = 0.25;
+      const sunTop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 16, 16),
+        new THREE.MeshBasicMaterial({ color: '#fffbeb' })
+      );
+      sunTop.position.y = 1.65;
+      const sunAura = new THREE.Mesh(
+        new THREE.SphereGeometry(0.58, 16, 16),
+        new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      sunAura.position.y = 1.65;
+      group.add(celBase, spire, sunTop, sunAura);
       for (let i = 0; i < 3; i++) {
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(r * (0.76 + i * 0.22), 0.055, 12, 48),

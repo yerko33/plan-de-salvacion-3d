@@ -4158,18 +4158,222 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'celestial': {
-      // Reino Celestial: terraza de cristal y oro de Blender
+      // Reino Celestial y Exaltación: terraza de cristal y oro de Blender + Gloria del Sol GLSL (D. y C. 76:70, 131:1-4)
       loadStageGLB('models/stage_celestial.glb', root);
-      const celestialGlow = new THREE.PointLight('#fff3b0', 2.4, 55);
+
+      const celTime = { value: 0 };
+
+      const celestialGlow = new THREE.PointLight('#fff3b0', 2.6, 55);
       celestialGlow.position.set(0, 12, -6);
       root.add(celestialGlow);
 
-      root.add(createLightShaft(0, 10, -8, 3.5, 8.0, 20, '#fff3b0', 0.18));
+      // Haces de luz volumétricos Fresnel dorados sobre el Trono y la Familia Eterna
+      const makeCelBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.20) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: celTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+              float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 16.0 + uTime * 0.75);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 24, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
 
-      // Trono de Dios arriba en el centro
+      root.add(
+        makeCelBeam(0, 10.2, -8, 3.2, 7.6, 20.5, '#fff3b0', 0.22),
+        makeCelBeam(0, 6.2, 2.2, 1.1, 2.8, 12.5, '#fef08a', 0.11)
+      );
+
+      // Sol Celestial en lo alto detrás del Trono (Gloria del Sol, D. y C. 76:70)
+      const celSunGroup = new THREE.Group();
+      celSunGroup.position.set(0, 9.8, -12.5);
+      const celSunCore = new THREE.Mesh(
+        new THREE.SphereGeometry(1.85, 28, 28),
+        new THREE.MeshBasicMaterial({ color: '#fffbeb' })
+      );
+      const celSunCorona = new THREE.Mesh(
+        new THREE.SphereGeometry(3.4, 28, 24),
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uColor: { value: new THREE.Color('#fde047') } },
+          vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uColor;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float glow = pow(max(dot(normalize(vNormalW), V), 0.0), 2.1);
+              gl_FragColor = vec4(uColor, glow * 0.60);
+            }
+          `
+        })
+      );
+      celSunGroup.add(celSunCore, celSunCorona);
+      root.add(celSunGroup);
+
+      // Tres anillos concéntricos de gloria en lo alto (3 grados del Reino Celestial, D. y C. 131:1)
+      const degreeRings = [];
+      [
+        { r: 4.6, y: 10.6, col: '#fef08a', op: 0.45, tilt: 0.12 },
+        { r: 6.8, y: 11.4, col: '#fde68a', op: 0.34, tilt: -0.10 },
+        { r: 9.2, y: 12.2, col: '#ffffff', op: 0.25, tilt: 0.08 }
+      ].forEach((cfg) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(cfg.r, 0.06, 12, 64),
+          new THREE.MeshBasicMaterial({ color: cfg.col, transparent: true, opacity: cfg.op })
+        );
+        ring.rotation.x = Math.PI / 2 + cfg.tilt;
+        ring.position.set(0, cfg.y, -4.5);
+        root.add(ring);
+        degreeRings.push(ring);
+      });
+
+      // Mar de Cristal y Fuego GLSL en la terraza central (Apocalipsis 15:2 / D. y C. 130:7)
+      const crystalSeaMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: celTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float shimmer = 0.5 + 0.5 * sin(r * 20.0 - uTime * 1.5);
+            float fade = 1.0 - smoothstep(0.25, 1.0, r);
+            vec3 col = mix(vec3(1.0, 0.94, 0.72), vec3(1.0, 0.80, 0.35), shimmer);
+            gl_FragColor = vec4(col, fade * (0.07 + 0.08 * shimmer));
+          }
+        `
+      });
+      const crystalSea = new THREE.Mesh(new THREE.CircleGeometry(10.5, 56), crystalSeaMat);
+      crystalSea.rotation.x = -Math.PI / 2;
+      crystalSea.position.set(0, 0.04, 0.5);
+      root.add(crystalSea);
+
+      // Río de Agua de Vida fluyendo desde el Trono (Apocalipsis 22:1)
+      const riverLifeMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uTime: celTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float flow = 0.5 + 0.5 * sin(vUv.y * 24.0 - uTime * 3.0 + sin(vUv.x * 10.0));
+            float edge = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
+            vec3 c1 = vec3(0.55, 0.88, 1.0);
+            vec3 c2 = vec3(1.0, 0.96, 0.78);
+            vec3 col = mix(c1, c2, flow * 0.55);
+            gl_FragColor = vec4(col, edge * 0.72);
+          }
+        `
+      });
+      const riverOfLife = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 13.5), riverLifeMat);
+      riverOfLife.rotation.x = -Math.PI / 2;
+      riverOfLife.position.set(0, 0.05, 0.8);
+      root.add(riverOfLife);
+
+      // Dos Árboles de la Vida luminosos flanqueando el Río de Agua de Vida (Apocalipsis 22:2)
+      [-6.8, 6.8].forEach((tx) => {
+        const lifeTree = createOrganicTree({
+          trunkColor: '#7c6248',
+          foliageColor: '#a7f3d0',
+          fruitColor: '#fef08a',
+          scale: 1.25,
+          timeUniform: celTime,
+          variant: 'life'
+        });
+        lifeTree.position.set(tx, 0, -4.2);
+        root.add(lifeTree);
+      });
+
+      // Partículas doradas ascendentes de gloria celestial
+      const celMoteCount = 320;
+      const celMotePos = new Float32Array(celMoteCount * 3);
+      for (let i = 0; i < celMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.5 + ((i * 4.13) % 14.5);
+        celMotePos[i * 3] = Math.cos(a) * rad;
+        celMotePos[i * 3 + 1] = 0.5 + ((i * 2.71) % 12.0);
+        celMotePos[i * 3 + 2] = Math.sin(a) * rad - 2.0;
+      }
+      const celMoteGeo = new THREE.BufferGeometry();
+      celMoteGeo.setAttribute('position', new THREE.BufferAttribute(celMotePos, 3));
+      const celMotes = new THREE.Points(
+        celMoteGeo,
+        new THREE.PointsMaterial({ color: '#fef3c7', size: 0.11, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(celMotes);
+
+      // Trono de Dios arriba en el centro con doble halo de gloria
       const throne = createThrone('#ffe066', 1.35);
       throne.position.set(0, 1.2, -8);
-      root.add(throne);
+      const celThroneHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(3.2, 0.07, 12, 64),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.72 })
+      );
+      celThroneHalo.position.set(0, 4.4, -8.8);
+      root.add(throne, celThroneHalo);
 
       const god = createRealisticCharacter({
         archetype: 'father',
@@ -4178,7 +4382,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.25,
         scale: 1.35,
         hasBeard: true,
         hasLongHair: true,
@@ -4194,7 +4398,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.28,
         scale: 1.22,
         hasBeard: true,
         hasLongHair: true,
@@ -4232,10 +4436,22 @@ export function buildInteriorScene(stationId) {
         root.add(house);
       });
 
+      // Familia eterna destacada frente al Río de Agua de Vida (Exaltación, D. y C. 131:2)
+      const eternalDad = createRealisticCharacter({ archetype: 'male', robeColor: '#ffffff', sashColor: '#ffd97d', emissive: '#fef3c7', emissiveIntensity: 0.22, scale: 1.04 });
+      eternalDad.group.position.set(-0.75, 0.05, 2.1);
+      eternalDad.group.lookAt(0, 0.05, -8);
+      const eternalMom = createRealisticCharacter({ archetype: 'female', robeColor: '#ffffff', sashColor: '#ffd97d', emissive: '#fef3c7', emissiveIntensity: 0.22, scale: 1.0, gender: 'female', hasLongHair: true });
+      eternalMom.group.position.set(0.75, 0.05, 2.1);
+      eternalMom.group.lookAt(0, 0.05, -8);
+      const eternalChild = createRealisticCharacter({ archetype: 'male', robeColor: '#ffffff', sashColor: '#fef08a', emissive: '#fef3c7', emissiveIntensity: 0.22, scale: 0.66 });
+      eternalChild.group.position.set(0, 0.05, 2.35);
+      eternalChild.group.lookAt(0, 0.05, -8);
+      root.add(eternalDad.group, eternalMom.group, eternalChild.group);
+
       // Familias y personas glorificadas caminando y regocijándose
       const crowd = [];
       for (let i = 0; i < 36; i++) {
-        const ring = 4.5 + (i % 3) * 2.8;
+        const ring = 4.8 + (i % 3) * 2.8;
         const angle = (i / 36) * Math.PI * 1.3 - Math.PI * 0.15;
         const fig = createRealisticCharacter({
           robeColor: '#ffffff',
@@ -4254,7 +4470,16 @@ export function buildInteriorScene(stationId) {
       }
 
       animatables.push((t) => {
+        celTime.value = t;
+        celSunCorona.scale.setScalar(1.0 + Math.sin(t * 1.6) * 0.06);
+        celThroneHalo.rotation.z = t * 0.16;
+        celMotes.rotation.y = t * 0.03;
+        degreeRings.forEach((dr, i) => {
+          dr.rotation.z = t * (i % 2 === 0 ? 0.12 : -0.09);
+        });
+
         god.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 1.1) * 0.1;
+        jesus.rightArm.shoulder.rotation.x = -0.55 + Math.cos(t * 1.2) * 0.1;
         angels.forEach((a, idx) => {
           a.group.position.y = 2.4 + (idx % 2) * 0.6 + Math.sin(t * 2 + idx) * 0.25;
         });
