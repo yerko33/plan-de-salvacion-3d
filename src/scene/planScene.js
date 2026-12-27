@@ -578,20 +578,29 @@ export class PlanScene {
         group.add(col, treeTop);
       });
     } else if (st.id === 'spirit-prison') {
-      // Peña oscura con rejas de piedra y haz de esperanza
+      // Peña oscura con rejas entreabiertas y haz dorado de esperanza
       const rockMat = new THREE.MeshStandardMaterial({ color: '#495057', roughness: 0.92 });
-      const rockBase = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.62, 0), rockMat);
+      const rockBase = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.64, 0), rockMat);
       rockBase.scale.set(1.15, 0.7, 1.0);
       rockBase.position.y = -0.45;
       group.add(rockBase);
-      for (let i = -2; i <= 2; i++) {
-        const bar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.045, 0.045, 1.35, 8),
-          new THREE.MeshStandardMaterial({ color: '#343a40', metalness: 0.6, roughness: 0.4 })
-        );
-        bar.position.set(i * 0.24, 0.35, 0.35);
+      const barMat = new THREE.MeshStandardMaterial({ color: '#343a40', metalness: 0.65, roughness: 0.4 });
+      [-0.56, -0.34, 0.34, 0.56].forEach((bx) => {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 8), barMat);
+        bar.position.set(bx, 0.35, 0.35);
         group.add(bar);
-      }
+      });
+      const hopeBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.52, 2.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#ffe89c', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      );
+      hopeBeam.position.set(0, 0.75, 0.15);
+      const hopeOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.20, 12, 12),
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      );
+      hopeOrb.position.set(0, 0.25, 0.2);
+      group.add(hopeBeam, hopeOrb);
     } else if (st.id === 'resurrection') {
       // Sepulcro abierto de mármol + dos anillos entrelazados (cuerpo y espíritu)
       const tombArch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 12, 24, Math.PI), marbleMat);

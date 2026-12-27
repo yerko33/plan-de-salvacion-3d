@@ -3592,43 +3592,227 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'spirit-prison': {
-      // Prisión Espiritual: anfiteatro de basalto y antorchas de Blender
+      // Prisión Espiritual: anfiteatro de basalto de Blender + niebla GLSL, rejas abriéndose y luz del Evangelio (1 Pedro 4:6, D. y C. 138)
       loadStageGLB('models/stage_spirit-prison.glb', root);
 
-      root.add(createLightShaft(0, 7.5, -2.5, 2.0, 6.0, 15, '#ffe89c', 0.16));
+      const prisonTime = { value: 0 };
+
+      // Gran haz de luz volumétrico Fresnel dorado rompiendo las tinieblas sobre los mensajeros
+      const beamMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: prisonTime,
+          uColor: { value: new THREE.Color('#ffe89c') }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+            float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
+            float shimmer = 0.85 + 0.15 * sin(vUv.x * 14.0 + uTime * 0.8);
+            gl_FragColor = vec4(uColor, edge * vFade * shimmer * 0.22);
+          }
+        `
+      });
+      const mainBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 5.4, 15.5, 24, 1, true), beamMat);
+      mainBeam.position.set(0, 7.6, -2.5);
+      root.add(mainBeam);
+
+      // Bruma sombría GLSL sobre el suelo que se disipa donde toca la luz del Evangelio
+      const mistMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: prisonTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float swirl = 0.5 + 0.5 * sin(p.x * 6.0 + uTime * 0.55) * cos(p.y * 6.0 - uTime * 0.45);
+            float innerClear = smoothstep(0.18, 0.58, r);
+            float outerFade = 1.0 - smoothstep(0.72, 1.0, r);
+            vec3 mistCol = mix(vec3(0.07, 0.08, 0.12), vec3(0.16, 0.18, 0.25), swirl);
+            gl_FragColor = vec4(mistCol, innerClear * outerFade * (0.28 + 0.18 * swirl));
+          }
+        `
+      });
+      const floorMist = new THREE.Mesh(new THREE.CircleGeometry(14.5, 48), mistMat);
+      floorMist.rotation.x = -Math.PI / 2;
+      floorMist.position.set(0, 0.06, 0.5);
+      root.add(floorMist);
+
+      // Luz cálida central sobre los mensajeros
+      const gospelLight = new THREE.PointLight('#ffe89c', 2.4, 16, 2);
+      gospelLight.position.set(0, 3.8, -2.2);
+      root.add(gospelLight);
+
+      // Estrado de piedra y atril con escrituras luminosas para los mensajeros
+      const basaltMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#3b3f46', '#1f2328'), roughness: 0.88 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.42, metalness: 0.82 });
+      const dais = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.24, 24), basaltMat);
+      dais.position.set(0, 0.12, -2.5);
+      dais.receiveShadow = true;
+      root.add(dais);
+
+      const lectern = new THREE.Group();
+      lectern.position.set(0, 0.24, -1.05);
+      const lecStand = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.20, 0.95, 8), basaltMat);
+      lecStand.position.y = 0.475;
+      const lecTop = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.45), basaltMat);
+      lecTop.position.y = 0.98;
+      lecTop.rotation.x = 0.18;
+      const openBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.05, 0.30),
+        new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#fde047', emissiveIntensity: 0.45, roughness: 0.5 })
+      );
+      openBook.position.set(0, 1.03, 0);
+      openBook.rotation.x = 0.18;
+      lectern.add(lecStand, lecTop, openBook);
+      root.add(lectern);
+
+      // Puertas/rejas simbólicas de la prisión entreabiertas detrás de los mensajeros (liberación de cautivos)
+      const gateFrame = new THREE.Group();
+      gateFrame.position.set(0, 0, -6.2);
+      [-2.3, 2.3].forEach((gx) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.8, 0.55), basaltMat);
+        post.position.set(gx, 2.4, 0);
+        post.castShadow = true;
+        gateFrame.add(post);
+      });
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.48, 0.65), basaltMat);
+      lintel.position.set(0, 4.95, 0);
+      gateFrame.add(lintel);
+
+      const makeGateLeaf = (side) => {
+        const leaf = new THREE.Group();
+        leaf.position.set(side * 2.02, 0, 0);
+        leaf.rotation.y = side * -0.58; // Entreabierta dejando pasar la luz
+        for (let b = 0; b < 5; b++) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 4.4, 8), ironMat);
+          bar.position.set(-side * (0.25 + b * 0.36), 2.25, 0);
+          leaf.add(bar);
+        }
+        [0.8, 2.4, 4.1].forEach((hy) => {
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.08), ironMat);
+          cross.position.set(-side * 0.98, hy, 0);
+          leaf.add(cross);
+        });
+        return leaf;
+      };
+      gateFrame.add(makeGateLeaf(-1), makeGateLeaf(1));
+
+      // Halo de esperanza detrás del umbral abierto (obra vicaria en los templos)
+      const hopePortal = new THREE.Mesh(
+        new THREE.CircleGeometry(1.85, 32),
+        new THREE.MeshBasicMaterial({ color: '#fef3c7', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      );
+      hopePortal.position.set(0, 2.4, -0.35);
+      gateFrame.add(hopePortal);
+      root.add(gateFrame);
+
+      // 4 Braseros de hierro con llamas cálidas animadas flanqueando el anfiteatro
+      const brazierFlames = [];
+      const flameMat = new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const flameCoreMat = new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.95 });
+      [
+        [-5.8, -3.2], [5.8, -3.2], [-6.8, 3.8], [6.8, 3.8]
+      ].forEach(([bx, bz], idx) => {
+        const bg = new THREE.Group();
+        bg.position.set(bx, 0, bz);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.05, 8), ironMat);
+        stand.position.y = 0.525;
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.24, 0.32, 10), ironMat);
+        bowl.position.y = 1.15;
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 8), flameMat);
+        flame.position.y = 1.58;
+        const core = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), flameCoreMat);
+        core.position.y = 1.48;
+        const flLight = new THREE.PointLight('#f97316', 1.1, 8, 2);
+        flLight.position.y = 1.75;
+        bg.add(stand, bowl, flame, core, flLight);
+        root.add(bg);
+        brazierFlames.push({ flame, core, flLight, phase: idx * 1.7 });
+      });
+
+      // Partículas doradas de la luz del Evangelio descendiendo por el haz central
+      const gMoteCount = 150;
+      const gMotePos = new Float32Array(gMoteCount * 3);
+      for (let i = 0; i < gMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 0.4 + ((i * 1.37) % 3.8);
+        gMotePos[i * 3] = Math.cos(a) * rad;
+        gMotePos[i * 3 + 1] = 0.4 + ((i * 2.13) % 9.5);
+        gMotePos[i * 3 + 2] = -2.5 + Math.sin(a) * rad;
+      }
+      const gMoteGeo = new THREE.BufferGeometry();
+      gMoteGeo.setAttribute('position', new THREE.BufferAttribute(gMotePos, 3));
+      const gospelMotes = new THREE.Points(
+        gMoteGeo,
+        new THREE.PointsMaterial({ color: '#fef08a', size: 0.095, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(gospelMotes);
 
       // Varios mensajeros luminosos llegando a enseñar
       const teachers = [];
-      [-2.8, 0, 2.8].forEach((x, idx) => {
+      [-2.4, 0, 2.4].forEach((x, idx) => {
         const teacher = createRealisticCharacter({
           anatomical: true,
           robeColor: '#ffffff',
           skinColor: '#eab696',
-          hairColor: '#4a3525',
+          hairColor: idx === 1 ? '#4a3525' : '#3b281c',
           sashColor: '#ffd97d',
           emissive: '#ffe066',
-          emissiveIntensity: 0.25,
+          emissiveIntensity: 0.28,
           scale: 1.08,
-          isSpirit: false
+          isSpirit: true
         });
-        teacher.group.position.set(x, 0, -2.5 + (idx === 1 ? 0.6 : 0));
+        teacher.group.position.set(x, 0.24, -2.5 + (idx === 1 ? 0.65 : 0));
         root.add(teacher.group);
         teachers.push(teacher);
       });
 
-      // Espíritus en actitud de espera y arrepentimiento (arrodillados y sentados sobre asientos de piedra)
+      // Espíritus en actitud de espera, escucha y arrepentimiento (arrodillados y sentados sobre asientos de piedra)
+      const listeners = [];
       const seatMat = new THREE.MeshStandardMaterial({
         map: getStoneTexture('#343a40', '#1f2328'),
         roughness: 0.9
       });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 1.2 - Math.PI * 0.1;
-        const r = 4.0 + (i % 3) * 2.1;
+        const r = 4.2 + (i % 3) * 2.1;
         const px = Math.cos(a) * r;
         const pz = Math.sin(a) * r + 1.5;
         const fig = createRealisticCharacter({
           anatomical: true,
-          robeColor: '#94a3b8',
+          robeColor: i % 3 === 0 ? '#cbd5e1' : '#94a3b8',
           skinColor: '#d9a78c',
           hairColor: '#2c1e16',
           emissive: '#475569',
@@ -3651,12 +3835,30 @@ export function buildInteriorScene(stationId) {
         fig.group.position.set(px, 0, pz);
         fig.group.lookAt(0, 0, -2.5);
         root.add(fig.group);
+        listeners.push(fig);
       }
 
       animatables.push((t) => {
+        prisonTime.value = t;
+        gospelLight.intensity = 2.2 + Math.sin(t * 1.5) * 0.3;
+        gospelMotes.rotation.y = t * 0.08;
+        gospelMotes.position.y = Math.sin(t * 0.7) * 0.2;
+
         teachers.forEach((f, idx) => {
           f.rightArm.shoulder.rotation.x = -0.75 + Math.sin(t * 2 + idx) * 0.18;
           f.leftArm.shoulder.rotation.x = -0.5 + Math.cos(t * 2 + idx) * 0.14;
+          f.head.rotation.y = Math.sin(t * 0.9 + idx) * 0.14;
+        });
+
+        listeners.forEach((l, idx) => {
+          l.head.rotation.x = -0.08 + Math.sin(t * 1.1 + idx * 0.6) * 0.06;
+        });
+
+        brazierFlames.forEach((bf) => {
+          const flick = 0.88 + Math.sin(t * 9.0 + bf.phase) * 0.16;
+          bf.flame.scale.set(1.0, flick, 1.0);
+          bf.core.scale.set(1.0, 0.9 + Math.cos(t * 11.0 + bf.phase) * 0.14, 1.0);
+          bf.flLight.intensity = 0.95 + Math.sin(t * 8.0 + bf.phase) * 0.25;
         });
       });
       break;
