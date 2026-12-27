@@ -688,19 +688,30 @@ export class PlanScene {
       group.add(pavBase, moon, moonAura, moonRing);
       group.userData.animRing = moonRing;
     } else if (st.id === 'telestial') {
-      // Pedestal amatista + constelación de estrellas 3D brillantes
+      // Pedestal amatista + estrella central + constelación 3D brillante y anillo orbital
       const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(r * 0.48, r * 0.62, 0.35, 12),
+        new THREE.CylinderGeometry(r * 0.50, r * 0.64, 0.35, 16),
         new THREE.MeshStandardMaterial({ color: '#7e22ce', emissive: '#581c87', emissiveIntensity: 0.3, roughness: 0.45 })
       );
       base.position.y = -0.65;
-      group.add(base);
+      const centerStar = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.42, 0),
+        new THREE.MeshStandardMaterial({ color: '#faf5ff', emissive: '#e9d5ff', emissiveIntensity: 0.9 })
+      );
+      centerStar.position.y = 0.25;
+      const orbitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 0.66, 0.035, 10, 40),
+        new THREE.MeshBasicMaterial({ color: '#d8b4fe', transparent: true, opacity: 0.55 })
+      );
+      orbitRing.rotation.x = Math.PI / 2.2;
+      orbitRing.position.y = 0.2;
+      group.add(base, centerStar, orbitRing);
       const starRing = new THREE.Group();
-      const starMat = new THREE.MeshStandardMaterial({ color: '#f3e8ff', emissive: '#d8b4fe', emissiveIntensity: 0.8 });
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), starMat);
-        star.position.set(Math.cos(a) * r * 0.62, (i % 2 === 0 ? 0.3 : -0.1), Math.sin(a) * r * 0.62);
+      const starMat = new THREE.MeshStandardMaterial({ color: '#f3e8ff', emissive: '#d8b4fe', emissiveIntensity: 0.85 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), starMat);
+        star.position.set(Math.cos(a) * r * 0.64, (i % 2 === 0 ? 0.42 : -0.05), Math.sin(a) * r * 0.64);
         starRing.add(star);
       }
       group.add(starRing);

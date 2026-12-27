@@ -4744,38 +4744,251 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'telestial': {
-      // Reino Telestial: observatorio estelar amatista y plata de Blender
+      // Reino Telestial: observatorio estelar amatista y plata de Blender + Gloria de las Estrellas GLSL (D. y C. 76:81, 89)
       loadStageGLB('models/stage_telestial.glb', root);
 
-      // Rocas y faroles cálidos
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const rock = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.9 + (i % 2) * 0.5, 0),
-          new THREE.MeshStandardMaterial({ color: '#4a3f5c', roughness: 0.9 })
-        );
-        rock.position.set(Math.cos(a) * 8, 0.35, Math.sin(a) * 8);
-        root.add(rock);
+      const telTime = { value: 0 };
+
+      // Haz de luz Fresnel violáceo-celeste descendiendo sobre el centro (ministración del Espíritu Santo)
+      const telBeamMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: telTime,
+          uColor: { value: new THREE.Color('#c084fc') }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+            float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
+            float shimmer = 0.85 + 0.15 * sin(vUv.x * 14.0 + uTime * 0.8);
+            gl_FragColor = vec4(uColor, edge * vFade * shimmer * 0.19);
+          }
+        `
+      });
+      const telBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 3.8, 14.5, 24, 1, true), telBeamMat);
+      telBeam.position.set(0, 7.2, 0);
+      root.add(telBeam);
+
+      // Piso estelar GLSL amatista-plata bajo el patio central
+      const starFloorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: telTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float pulse = 0.5 + 0.5 * sin(r * 16.0 - uTime * 1.3);
+            float fade = 1.0 - smoothstep(0.2, 1.0, r);
+            vec3 col = mix(vec3(0.48, 0.28, 0.78), vec3(0.85, 0.76, 1.0), pulse);
+            gl_FragColor = vec4(col, fade * (0.08 + 0.08 * pulse));
+          }
+        `
+      });
+      const starFloor = new THREE.Mesh(new THREE.CircleGeometry(7.2, 48), starFloorMat);
+      starFloor.rotation.x = -Math.PI / 2;
+      starFloor.position.set(0, 0.04, 0);
+      root.add(starFloor);
+
+      // Constelación 3D de estrellas brillantes en lo alto (Gloria de las Estrellas)
+      const constellationGroup = new THREE.Group();
+      constellationGroup.position.set(0, 8.8, -4.0);
+      const star3DMat = new THREE.MeshBasicMaterial({ color: '#f3e8ff' });
+      const starGlowMat = new THREE.MeshBasicMaterial({
+        color: '#c084fc',
+        transparent: true,
+        opacity: 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const stars3D = [];
+      [
+        [0, 0.8, 0, 0.52],
+        [-3.2, 0.3, -1.2, 0.38],
+        [3.1, 0.5, -0.9, 0.42],
+        [-5.2, -0.2, 1.5, 0.30],
+        [5.0, -0.1, 1.8, 0.34],
+        [-1.8, 1.4, -2.5, 0.32],
+        [2.0, 1.3, -2.2, 0.28]
+      ].forEach(([sx, sy, sz, ss], idx) => {
+        const sg = new THREE.Group();
+        sg.position.set(sx, sy, sz);
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(ss, 0), star3DMat);
+        const aura = new THREE.Mesh(new THREE.SphereGeometry(ss * 1.75, 14, 12), starGlowMat);
+        sg.add(core, aura);
+        sg.userData = { baseY: sy, phase: idx * 1.1 };
+        constellationGroup.add(sg);
+        stars3D.push(sg);
+      });
+      const starOrbitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(6.2, 0.045, 10, 64),
+        new THREE.MeshBasicMaterial({ color: '#d8b4fe', transparent: true, opacity: 0.32 })
+      );
+      starOrbitRing.rotation.x = Math.PI / 2 + 0.14;
+      constellationGroup.add(starOrbitRing);
+      root.add(constellationGroup);
+
+      // Partículas estelares flotando en el observatorio
+      const stMoteCount = 260;
+      const stMotePos = new Float32Array(stMoteCount * 3);
+      for (let i = 0; i < stMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.4 + ((i * 3.57) % 13.0);
+        stMotePos[i * 3] = Math.cos(a) * rad;
+        stMotePos[i * 3 + 1] = 0.5 + ((i * 2.31) % 10.5);
+        stMotePos[i * 3 + 2] = Math.sin(a) * rad;
       }
+      const stMoteGeo = new THREE.BufferGeometry();
+      stMoteGeo.setAttribute('position', new THREE.BufferAttribute(stMotePos, 3));
+      const starMotes = new THREE.Points(
+        stMoteGeo,
+        new THREE.PointsMaterial({ color: '#e9d5ff', size: 0.10, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(starMotes);
 
-      const lantern = new THREE.PointLight('#ffb703', 2.2, 16);
-      lantern.position.set(0, 1.2, 0);
-      root.add(lantern);
-
+      // Pedestal amatista central y paloma luminosa simbolizando la ministración del Espíritu Santo
       const telestialSeatMat = new THREE.MeshStandardMaterial({
         map: getStoneTexture('#645480', '#3a304d'),
         roughness: 0.78,
         metalness: 0.12
       });
+      const centerPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.95, 12), telestialSeatMat);
+      centerPedestal.position.set(0, 0.475, 0);
+      centerPedestal.castShadow = true;
+      centerPedestal.receiveShadow = true;
+      const centerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.04, 8, 28),
+        new THREE.MeshStandardMaterial({ color: '#d8b4fe', emissive: '#a855f7', emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.25 })
+      );
+      centerRing.rotation.x = Math.PI / 2;
+      centerRing.position.set(0, 0.96, 0);
+      root.add(centerPedestal, centerRing);
+
+      const telDove = new THREE.Group();
+      telDove.position.set(0, 2.35, 0);
+      const tDoveMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#e9d5ff',
+        emissiveIntensity: 0.7,
+        side: THREE.DoubleSide
+      });
+      const tdBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), tDoveMat);
+      tdBody.scale.set(0.8, 0.75, 1.85);
+      const tdWingShape = new THREE.Shape();
+      tdWingShape.moveTo(0, 0);
+      tdWingShape.quadraticCurveTo(0.24, 0.12, 0.46, 0.02);
+      tdWingShape.quadraticCurveTo(0.24, -0.06, 0, -0.08);
+      tdWingShape.closePath();
+      const tdWingRGeo = new THREE.ShapeGeometry(tdWingShape, 6);
+      tdWingRGeo.rotateX(-Math.PI / 2);
+      const tdWingLGeo = tdWingRGeo.clone();
+      tdWingLGeo.scale(-1, 1, 1);
+      const tdWingL = new THREE.Mesh(tdWingLGeo, tDoveMat);
+      tdWingL.position.x = -0.04;
+      const tdWingR = new THREE.Mesh(tdWingRGeo, tDoveMat);
+      tdWingR.position.x = 0.04;
+      telDove.add(tdBody, tdWingL, tdWingR);
+      root.add(telDove);
+
+      const lantern = new THREE.PointLight('#d8b4fe', 2.2, 18);
+      lantern.position.set(0, 2.5, 0);
+      root.add(lantern);
+
+      // Rocas orgánicas desplazadas con ruido y faroles cálidos en el perímetro
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rGeo = new THREE.IcosahedronGeometry(0.85 + (i % 2) * 0.4, 2);
+        const rp = rGeo.attributes.position;
+        for (let j = 0; j < rp.count; j++) {
+          const vx = rp.getX(j), vy = rp.getY(j), vz = rp.getZ(j);
+          const n = 0.82 + 0.28 * Math.sin(vx * 3.1 + i) * Math.cos(vz * 2.9 - vy);
+          rp.setXYZ(j, vx * n, vy * n * 0.65, vz * n);
+        }
+        rGeo.computeVertexNormals();
+        const rock = new THREE.Mesh(rGeo, telestialSeatMat);
+        rock.position.set(Math.cos(a) * 8.4, 0.35, Math.sin(a) * 8.4);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        root.add(rock);
+
+        // 4 faroles cálidos alternados
+        if (i % 2 === 0) {
+          const lp = new THREE.Group();
+          lp.position.set(Math.cos(a + 0.35) * 6.8, 0, Math.sin(a + 0.35) * 6.8);
+          const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.09, 1.55, 8),
+            new THREE.MeshStandardMaterial({ color: '#4c3b66', metalness: 0.6, roughness: 0.4 })
+          );
+          post.position.y = 0.775;
+          const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 10, 10),
+            new THREE.MeshBasicMaterial({ color: '#fde68a' })
+          );
+          orb.position.y = 1.65;
+          lp.add(post, orb);
+          root.add(lp);
+        }
+      }
+
+      // 4 árboles nocturnos serenos en tonos ciruela/índigo suave
+      [
+        [-8.5, -5.8],
+        [8.5, -5.8],
+        [-9.2, 4.5],
+        [9.2, 4.5]
+      ].forEach(([tx, tz]) => {
+        const tree = createOrganicTree({
+          trunkColor: '#3f3452',
+          foliageColor: '#4c3a6e',
+          scale: 1.0,
+          timeUniform: telTime
+        });
+        tree.position.set(tx, 0, tz);
+        root.add(tree);
+      });
+
+      const telResidents = [];
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const r = 3.2 + (i % 3) * 2.1;
         const px = Math.cos(a) * r;
         const pz = Math.sin(a) * r;
         const fig = createRealisticCharacter({
-          robeColor: '#d8b4fe',
+          robeColor: i % 3 === 0 ? '#e9d5ff' : '#d8b4fe',
           scale: 0.9,
-          gender: i % 2 === 0 ? 'male' : 'female'
+          gender: i % 2 === 0 ? 'male' : 'female',
+          hasLongHair: i % 2 === 1
         });
         if (i % 2 === 0) {
           poseSit(fig);
@@ -4804,7 +5017,28 @@ export function buildInteriorScene(stationId) {
         fig.group.position.set(px, 0, pz);
         fig.group.lookAt(0, 0, 0);
         root.add(fig.group);
+        telResidents.push(fig);
       }
+
+      animatables.push((t) => {
+        telTime.value = t;
+        starOrbitRing.rotation.z = t * 0.12;
+        starMotes.rotation.y = t * 0.035;
+        stars3D.forEach((s) => {
+          s.rotation.y = t * 0.6 + s.userData.phase;
+          s.position.y = s.userData.baseY + Math.sin(t * 1.4 + s.userData.phase) * 0.12;
+        });
+
+        telDove.position.y = 2.35 + Math.sin(t * 1.7) * 0.1;
+        telDove.rotation.y = Math.sin(t * 0.45) * 0.35;
+        const flap = Math.sin(t * 6.5) * 0.38;
+        tdWingL.rotation.z = flap;
+        tdWingR.rotation.z = -flap;
+
+        telResidents.forEach((res, idx) => {
+          res.head.rotation.x = -0.08 + Math.sin(t * 1.1 + idx * 0.6) * 0.05;
+        });
+      });
       break;
     }
 
