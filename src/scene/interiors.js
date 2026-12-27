@@ -745,17 +745,78 @@ export function buildInteriorScene(stationId) {
         });
       });
 
+      const creationTime = { value: 0 };
+
       const earthGroup = new THREE.Group();
       earthGroup.position.set(0, 3.6, -1);
       root.add(earthGroup);
 
-      const coreSphere = new THREE.Mesh(
-        new THREE.SphereGeometry(3.1, 48, 48),
-        new THREE.MeshStandardMaterial({ color: '#1b263b', roughness: 0.7 })
-      );
+      // Núcleo primordial (Día 1: separación dinámica de Luz y Tinieblas con shader)
+      const day1Mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: creationTime },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vLocalPos;
+          void main() {
+            vLocalPos = normalize(position);
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec3 vNormalW;
+          varying vec3 vLocalPos;
+          void main() {
+            float angle = uTime * 0.7;
+            vec3 lightAxis = normalize(vec3(cos(angle), 0.35, sin(angle)));
+            float split = smoothstep(-0.35, 0.35, dot(vLocalPos, lightAxis));
+            float swirl = sin(vLocalPos.x * 7.0 + uTime) * cos(vLocalPos.y * 7.0 - uTime * 0.8) * 0.15;
+            vec3 darkCol = vec3(0.06, 0.09, 0.18);
+            vec3 lightCol = vec3(1.0, 0.88, 0.48);
+            vec3 col = mix(darkCol, lightCol, clamp(split + swirl, 0.0, 1.0));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(3.1, 48, 48), day1Mat);
       coreSphere.userData.interactiveId = 'creation-planet';
       earthGroup.add(coreSphere);
       interactiveObjects.push({ mesh: coreSphere, action: () => setSubStep((currentDay + 1) % 6) });
+
+      // Halo atmosférico Fresnel alrededor del planeta
+      const atmoMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.FrontSide,
+        uniforms: {
+          uColor: { value: new THREE.Color('#38bdf8') },
+          uStrength: { value: 0.55 }
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uStrength;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float rim = pow(1.0 - max(dot(normalize(vNormalW), V), 0.0), 3.0);
+            gl_FragColor = vec4(uColor, rim * uStrength);
+          }
+        `
+      });
+      const atmoShell = new THREE.Mesh(new THREE.SphereGeometry(3.42, 48, 48), atmoMat);
 
       // Luz de separación Luz y Tinieblas (Día 1)
       const day1Light = new THREE.PointLight('#ffd97d', 0, 22);
@@ -786,10 +847,33 @@ export function buildInteriorScene(stationId) {
         landGeo,
         new THREE.MeshStandardMaterial({ map: getEarthTexture(), roughness: 0.55, metalness: 0.05 })
       );
-      const cloudLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(3.32, 36, 36),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.20, roughness: 0.9 })
-      );
+
+      // Nubes procedurales con shader GLSL suave (sin opacar los continentes)
+      const cloudMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: creationTime },
+        vertexShader: /* glsl */ `
+          varying vec3 vPos;
+          void main() {
+            vPos = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec3 vPos;
+          float n3(vec3 p) {
+            return sin(p.x * 4.5 + uTime * 0.15) * cos(p.y * 5.2 - uTime * 0.1) * sin(p.z * 4.8 + uTime * 0.12);
+          }
+          void main() {
+            float c = n3(vPos) * 0.6 + n3(vPos * 2.1 + 1.3) * 0.4;
+            float alpha = smoothstep(0.12, 0.58, c) * 0.42;
+            gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
+          }
+        `
+      });
+      const cloudLayer = new THREE.Mesh(new THREE.SphereGeometry(3.32, 42, 42), cloudMat);
 
       // Día 3+: Tierra seca (cordilleras en relieve) y vegetación 3D estrictamente sobre tierra firme
       const miniForest = new THREE.Group();
@@ -801,7 +885,6 @@ export function buildInteriorScene(stationId) {
       const landPoints = [];
       const oceanPoints = [];
       for (let i = 0; i < 360; i++) {
-        // Distribución uniforme de Fibonacci sobre la esfera
         const y = 1 - (i / 359) * 2;
         const rSlice = Math.sqrt(Math.max(0, 1 - y * y));
         const theta = i * 2.39996323;
@@ -816,7 +899,6 @@ export function buildInteriorScene(stationId) {
         }
       }
 
-      // Colocar montañas solo en zonas altas de tierra firme (elev > 0.67)
       landPoints.filter((p) => p.elev > 0.67).slice(0, 12).forEach(({ nx, ny, nz, elev }) => {
         const mtn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 6), mtnMat);
         const rSurf = 3.12 + (elev - 0.50) * 0.42;
@@ -826,7 +908,6 @@ export function buildInteriorScene(stationId) {
         miniForest.add(mtn);
       });
 
-      // Colocar árboles estrictamente sobre tierra firme verde (0.545 < elev < 0.68)
       landPoints.filter((p) => p.elev > 0.545 && p.elev <= 0.68).slice(0, 22).forEach(({ nx, ny, nz, elev }, idx) => {
         const tGroup = new THREE.Group();
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.22, 6), trunkMat);
@@ -843,19 +924,29 @@ export function buildInteriorScene(stationId) {
         miniForest.add(tGroup);
       });
 
-      // Día 5+: Peces en el océano, aves en el cielo y animales estrictamente sobre tierra firme
+      // Día 5+: Peces esculpidos en el océano, aves con alas orgánicas en el cielo y animales sobre tierra firme
       const creaturesGroup = new THREE.Group();
       const creationBirds = [];
       const creationFish = [];
-      const birdMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffe8a3', emissiveIntensity: 0.35 });
+      const cWingShape = new THREE.Shape();
+      cWingShape.moveTo(0, 0);
+      cWingShape.quadraticCurveTo(0.1, 0.045, 0.2, 0.01);
+      cWingShape.quadraticCurveTo(0.11, -0.03, 0, -0.04);
+      cWingShape.closePath();
+      const cWingGeoR = new THREE.ShapeGeometry(cWingShape, 5);
+      cWingGeoR.rotateX(-Math.PI / 2);
+      const cWingGeoL = cWingGeoR.clone();
+      cWingGeoL.scale(-1, 1, 1);
+
+      const birdMat = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffe8a3', emissiveIntensity: 0.35, side: THREE.DoubleSide });
       for (let i = 0; i < 8; i++) {
         const b = new THREE.Group();
         const body = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), birdMat);
         body.scale.set(0.7, 0.7, 1.8);
-        const wL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.07), birdMat);
-        wL.position.x = -0.09;
-        const wR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.015, 0.07), birdMat);
-        wR.position.x = 0.09;
+        const wL = new THREE.Mesh(cWingGeoL, birdMat);
+        wL.position.x = -0.02;
+        const wR = new THREE.Mesh(cWingGeoR, birdMat);
+        wR.position.x = 0.02;
         b.add(body, wL, wR);
         b.userData = { wL, wR, angle: (i / 8) * Math.PI * 2, lat: ((i % 3) - 1) * 0.45, radius: 3.65 + (i % 2) * 0.14 };
         creaturesGroup.add(b);
@@ -864,13 +955,18 @@ export function buildInteriorScene(stationId) {
 
       const fishMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.55 });
       oceanPoints.slice(0, 12).forEach(({ nx, ny, nz }, i) => {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), fishMat);
+        const fg = new THREE.Group();
+        const fBody = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), fishMat);
+        fBody.scale.set(0.65, 1.6, 0.85);
+        const fTail = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.08, 4), fishMat);
+        fTail.position.y = -0.09;
+        fg.add(fBody, fTail);
         const dir = new THREE.Vector3(nx, ny, nz);
-        f.position.copy(dir.clone().multiplyScalar(3.15));
-        f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-nz, 0, nx).normalize());
-        f.userData = { baseDir: dir, phase: i * 0.7 };
-        creaturesGroup.add(f);
-        creationFish.push(f);
+        fg.position.copy(dir.clone().multiplyScalar(3.15));
+        fg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-nz, 0, nx).normalize());
+        fg.userData = { baseDir: dir, phase: i * 0.7 };
+        creaturesGroup.add(fg);
+        creationFish.push(fg);
       });
 
       const animalMat = new THREE.MeshStandardMaterial({ color: '#d4a373', roughness: 0.8 });
@@ -888,15 +984,40 @@ export function buildInteriorScene(stationId) {
         creaturesGroup.add(a);
       });
 
-      earthGroup.add(oceanLayer, landLayer, miniForest, creaturesGroup, cloudLayer);
+      earthGroup.add(oceanLayer, landLayer, miniForest, creaturesGroup, cloudLayer, atmoShell);
 
-      // Día 4+: Sol con corona y luz cálida, Luna con textura/cráteres y campo de estrellas
+      // Día 4+: Sol con corona Fresnel suave y luz cálida, Luna con textura/cráteres y campo de estrellas
       const sunGroup = new THREE.Group();
       sunGroup.position.set(8.5, 7.2, -5.0);
       const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.05, 28, 28), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
       const sunCorona = new THREE.Mesh(
-        new THREE.SphereGeometry(1.55, 24, 24),
-        new THREE.MeshBasicMaterial({ color: '#ffb703', transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false })
+        new THREE.SphereGeometry(1.9, 28, 24),
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uColor: { value: new THREE.Color('#ffb703') } },
+          vertexShader: /* glsl */ `
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform vec3 uColor;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float glow = pow(max(dot(normalize(vNormalW), V), 0.0), 2.2);
+              gl_FragColor = vec4(uColor, glow * 0.52);
+            }
+          `
+        })
       );
       const sunPointLight = new THREE.PointLight('#ffe8a3', 2.8, 35);
       sunGroup.add(sunCore, sunCorona, sunPointLight);
@@ -923,6 +1044,24 @@ export function buildInteriorScene(stationId) {
       const starsField = new THREE.Points(starGeo, starsMat);
 
       root.add(sunGroup, moon, starsField);
+
+      // Partículas doradas de energía creativa fluyendo hacia el planeta en formación
+      const cMoteCount = 120;
+      const cMotePos = new Float32Array(cMoteCount * 3);
+      for (let i = 0; i < cMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 3.8 + (i % 7) * 0.45;
+        cMotePos[i * 3] = Math.cos(a) * rad;
+        cMotePos[i * 3 + 1] = 2.0 + (i % 9) * 0.45;
+        cMotePos[i * 3 + 2] = Math.sin(a) * rad - 1.0;
+      }
+      const cMoteGeo = new THREE.BufferGeometry();
+      cMoteGeo.setAttribute('position', new THREE.BufferAttribute(cMotePos, 3));
+      const creationMotes = new THREE.Points(
+        cMoteGeo,
+        new THREE.PointsMaterial({ color: '#fef08a', size: 0.1, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(creationMotes);
 
       // Pequeñas figuras de Adán y Eva estrictamente sobre tierra firme verde en el día 6
       const humanSpot =
@@ -996,9 +1135,8 @@ export function buildInteriorScene(stationId) {
         eveOnEarth.group.visible = dayIdx >= 5;
 
         day1Light.intensity = dayIdx === 0 ? 2.5 : 0;
-        coreSphere.material.color.set(dayIdx === 0 ? '#ffd97d' : '#1b263b');
-        coreSphere.material.emissive.set(dayIdx === 0 ? '#ffb703' : '#000000');
-        coreSphere.material.emissiveIntensity = dayIdx === 0 ? 0.35 : 0;
+        atmoMat.uniforms.uColor.value.set(dayIdx === 0 ? '#fde68a' : '#38bdf8');
+        atmoMat.uniforms.uStrength.value = dayIdx === 0 ? 0.38 : 0.60;
       };
 
       subSteps = [
@@ -1013,22 +1151,18 @@ export function buildInteriorScene(stationId) {
       applyDay(0);
 
       animatables.push((t) => {
+        creationTime.value = t;
         earthGroup.rotation.y = t * 0.22;
         cloudLayer.rotation.y = t * 0.3;
+        creationMotes.rotation.y = -t * 0.14;
         jehovah.rightArm.shoulder.rotation.x = -1.05 + Math.sin(t * 1.4) * 0.12;
         michael.leftArm.shoulder.rotation.x = -0.85 + Math.cos(t * 1.4) * 0.12;
 
-        // Día 1: alternancia visible entre Luz y Tinieblas cada cierto tiempo
+        // Día 1: luz orbital alrededor del planeta separando la luz de las tinieblas
         if (currentDay === 0) {
           const lightWave = 0.5 + 0.5 * Math.sin(t * 1.05);
-          coreSphere.material.emissiveIntensity = 0.04 + lightWave * 0.65;
-          coreSphere.material.color.setRGB(
-            0.10 + lightWave * 0.85,
-            0.14 + lightWave * 0.68,
-            0.24 + lightWave * 0.22
-          );
-          day1Light.intensity = 0.3 + lightWave * 4.2;
-          day1Light.position.set(Math.cos(t * 0.8) * 7, 5, Math.sin(t * 0.8) * 7);
+          day1Light.intensity = 0.6 + lightWave * 3.8;
+          day1Light.position.set(Math.cos(t * 0.7) * 7, 5, Math.sin(t * 0.7) * 7);
         }
 
         // Día 4+: órbita suave de la Luna, pulso de corona solar y parpadeo de estrellas

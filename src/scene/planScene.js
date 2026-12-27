@@ -336,12 +336,16 @@ export class PlanScene {
       group.add(shardRing);
       group.userData.animRing = shardRing;
     } else if (st.id === 'creation') {
-      // Planeta Tierra detallado con océano, continentes, casquetes y luna
+      // Planeta Tierra detallado con océano, continentes, atmósfera, luna y sol
       const ocean = new THREE.Mesh(
         new THREE.SphereGeometry(r * 0.58, 28, 28),
         new THREE.MeshStandardMaterial({ color: '#1d6fa5', emissive: '#0e4a73', emissiveIntensity: 0.25, roughness: 0.35 })
       );
-      group.add(ocean);
+      const atmo = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 0.65, 24, 24),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.14, depthWrite: false })
+      );
+      group.add(ocean, atmo);
       const landMat = new THREE.MeshStandardMaterial({ color: '#4c956c', roughness: 0.7 });
       [
         [0.45, 0.25, 0.75, 0.55],
@@ -361,12 +365,17 @@ export class PlanScene {
         new THREE.MeshStandardMaterial({ color: '#e2e8f0', emissive: '#cbd5e1', emissiveIntensity: 0.3 })
       );
       moon.position.set(r * 0.95, 0.25, 0);
+      const miniSun = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 14, 14),
+        new THREE.MeshBasicMaterial({ color: '#fde047' })
+      );
+      miniSun.position.set(-r * 0.98, 0.42, 0);
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(r * 0.95, 0.035, 10, 48),
         new THREE.MeshBasicMaterial({ color: '#90e0ef', transparent: true, opacity: 0.5 })
       );
       ring.rotation.x = Math.PI / 2.2;
-      orbit.add(moon, ring);
+      orbit.add(moon, miniSun, ring);
       group.add(orbit);
       group.userData.animRing = orbit;
     } else if (st.id === 'fall') {
