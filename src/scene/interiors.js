@@ -893,12 +893,12 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'fall': {
-      // Jardín de Edén procedural realista: terreno fBm, río/cascada GLSL, pasto instanciado con viento, god rays y luciérnagas
+      // Jardín de Edén procedural realista: terreno fBm, río/cascada GLSL, god rays Fresnel, helechos, juncos, nenúfares y luciérnagas
       const edenEnv = buildProceduralEdenEnvironment();
       root.add(edenEnv.group);
       animatables.push((t) => edenEnv.update(t));
 
-      // Sendero orgánico de piedras hasta el borde del escenario (z = -4.5 a z = +21.5)
+      // Sendero orgánico de piedras hasta el umbral del Edén (z = -4.5 a z = +21.5)
       const stoneMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#9c8872', '#6e5d4b'), roughness: 0.9 });
       for (let i = 0; i < 26; i++) {
         const z = -4.5 + i * 1.02;
@@ -910,32 +910,149 @@ export function buildInteriorScene(stationId) {
         root.add(step);
       }
 
-      const knowledgeTree = createOrganicTree({ foliageColor: '#40916c', fruitColor: '#f4a261', scale: 1.45, timeUniform: edenEnv.timeUniform });
-      knowledgeTree.position.set(-2.6, 0, -2.8);
-      const lifeTree = createOrganicTree({ foliageColor: '#74c69d', fruitColor: '#fff3b0', scale: 1.55, timeUniform: edenEnv.timeUniform });
-      lifeTree.position.set(3.4, 0, -3.5);
-      const bg1 = createOrganicTree({ foliageColor: '#2d6a4f', scale: 1.25, timeUniform: edenEnv.timeUniform });
-      bg1.position.set(7.5, 0, 2);
-      const bg2 = createOrganicTree({ foliageColor: '#52b788', scale: 1.15, timeUniform: edenEnv.timeUniform });
-      bg2.position.set(-9.5, 0, -3.5);
-      const bg3 = createOrganicTree({ foliageColor: '#3a7d44', scale: 1.35, timeUniform: edenEnv.timeUniform });
-      bg3.position.set(8.8, 0, -6.5);
-      const bg4 = createOrganicTree({ foliageColor: '#4a8b4e', scale: 1.2, timeUniform: edenEnv.timeUniform });
-      bg4.position.set(-10.5, 0, 4.5);
-      root.add(knowledgeTree, lifeTree, bg1, bg2, bg3, bg4);
+      // Árbol de la Ciencia del Bien y del Mal (izquierda) y Árbol de la Vida (derecha), anclados al terreno
+      const knowledgeTree = createOrganicTree({
+        trunkColor: '#3d2817',
+        foliageColor: '#2d6a4f',
+        fruitColor: '#e63946',
+        scale: 1.48,
+        timeUniform: edenEnv.timeUniform,
+        variant: 'knowledge'
+      });
+      knowledgeTree.position.set(-2.6, getEdenTerrainHeight(-2.6, -2.8), -2.8);
 
-      // Flores y arbustos
-      const flowerColors = ['#ffb703', '#fb8500', '#ffafcc', '#fde4cf'];
-      for (let i = 0; i < 28; i++) {
-        const fl = new THREE.Mesh(
-          new THREE.SphereGeometry(0.12, 8, 8),
-          new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length] })
-        );
-        fl.position.set(Math.sin(i * 7.3) * 9, 0.1, Math.cos(i * 5.1) * 8);
-        root.add(fl);
+      // Serpiente enroscada en el Árbol de la Ciencia del Bien y del Mal
+      const serpentGroup = new THREE.Group();
+      const serpentMat = new THREE.MeshStandardMaterial({
+        color: '#2b5839',
+        emissive: '#132a1c',
+        emissiveIntensity: 0.2,
+        roughness: 0.32,
+        metalness: 0.25
+      });
+      const serpentCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.28, 0.55, 0.12),
+        new THREE.Vector3(-0.24, 1.05, 0.24),
+        new THREE.Vector3(-0.22, 1.55, -0.18),
+        new THREE.Vector3(0.26, 2.05, -0.12),
+        new THREE.Vector3(0.38, 2.38, 0.45),
+        new THREE.Vector3(0.55, 2.28, 0.85)
+      ]);
+      const serpentGeo = new THREE.TubeGeometry(serpentCurve, 44, 0.055, 10, false);
+      const sPos = serpentGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const py = sPos.getY(i);
+        const taper = py < 0.7 ? 0.65 : py > 2.2 ? 0.78 : 1.0;
+        const center = serpentCurve.getPointAt(THREE.MathUtils.clamp((py - 0.55) / 1.9, 0, 1));
+        sPos.setX(i, center.x + (sPos.getX(i) - center.x) * taper);
+        sPos.setZ(i, center.z + (sPos.getZ(i) - center.z) * taper);
+      }
+      serpentGeo.computeVertexNormals();
+      const serpentBody = new THREE.Mesh(serpentGeo, serpentMat);
+      serpentBody.castShadow = true;
+
+      const serpentHead = new THREE.Group();
+      serpentHead.position.set(0.58, 2.27, 0.92);
+      const sSkull = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), serpentMat);
+      sSkull.scale.set(0.85, 0.7, 1.35);
+      const sEyeMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.7 });
+      [-1, 1].forEach((side) => {
+        const sEye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), sEyeMat);
+        sEye.position.set(side * 0.045, 0.025, 0.05);
+        serpentHead.add(sEye);
+      });
+      serpentHead.add(sSkull);
+      serpentGroup.add(serpentBody, serpentHead);
+      knowledgeTree.add(serpentGroup);
+
+      const lifeTree = createOrganicTree({
+        trunkColor: '#6b5344',
+        foliageColor: '#74c69d',
+        fruitColor: '#fef08a',
+        scale: 1.58,
+        timeUniform: edenEnv.timeUniform,
+        variant: 'life'
+      });
+      lifeTree.position.set(3.4, getEdenTerrainHeight(3.4, -3.5), -3.5);
+      const lifeLight = new THREE.PointLight('#fef3c7', 1.6, 11, 2);
+      lifeLight.position.set(0, 3.1, 0);
+      lifeTree.add(lifeLight);
+
+      const bgTrees = [
+        { x: 7.5, z: 2.0, col: '#2d6a4f', sc: 1.25 },
+        { x: -9.5, z: -3.5, col: '#52b788', sc: 1.15 },
+        { x: 8.8, z: -6.5, col: '#3a7d44', sc: 1.35 },
+        { x: -10.5, z: 4.5, col: '#4a8b4e', sc: 1.20 },
+        { x: 5.8, z: -9.5, col: '#2d6a4f', sc: 1.30 },
+        { x: -4.2, z: -8.8, col: '#40916c', sc: 1.18 }
+      ].map(({ x, z, col, sc }) => {
+        const tr = createOrganicTree({ foliageColor: col, scale: sc, timeUniform: edenEnv.timeUniform });
+        tr.position.set(x, getEdenTerrainHeight(x, z), z);
+        return tr;
+      });
+      root.add(knowledgeTree, lifeTree, ...bgTrees);
+
+      // Umbral de piedra hacia la vida mortal al final del sendero (z = 11.2)
+      const gateGroup = new THREE.Group();
+      const gateZ = 11.2;
+      const gateX = Math.sin(gateZ * 0.45) * 0.55;
+      gateGroup.position.set(gateX, getEdenTerrainHeight(gateX, gateZ), gateZ);
+      const gateStoneMat = new THREE.MeshStandardMaterial({ map: getStoneTexture('#8c7b6b', '#5c5045'), roughness: 0.85 });
+      const gateGoldMat = new THREE.MeshStandardMaterial({ color: '#d4a373', emissive: '#f59e0b', emissiveIntensity: 0.25, roughness: 0.4 });
+      [-1.75, 1.75].forEach((gx) => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 3.6, 10), gateStoneMat);
+        pil.position.set(gx, 1.8, 0);
+        pil.castShadow = true;
+        pil.receiveShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.76), gateStoneMat);
+        cap.position.set(gx, 3.65, 0);
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), gateGoldMat);
+        lantern.position.set(gx, 3.92, 0);
+        gateGroup.add(pil, cap, lantern);
+      });
+      const gateArch = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.18, 10, 28, Math.PI), gateStoneMat);
+      gateArch.position.set(0, 3.6, 0);
+      gateArch.castShadow = true;
+      gateGroup.add(gateArch);
+      root.add(gateGroup);
+
+      // Flores detalladas (tallo, centro y 5 pétalos) ancladas al terreno
+      const flowerColors = ['#ffb703', '#fb8500', '#ffafcc', '#fde4cf', '#e0aaff'];
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#386641', roughness: 0.8 });
+      const centerMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.5 });
+      const petalMats = flowerColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, side: THREE.DoubleSide }));
+      for (let i = 0; i < 34; i++) {
+        const fx = Math.sin(i * 7.3) * 9.5;
+        const fz = Math.cos(i * 5.1) * 8.5;
+        const distStream = Math.abs(fx - (-5.8 + Math.sin(fz * 0.25) * 1.15 - Math.max(0, -fz - 2) * 0.22));
+        const pathDist = Math.abs(fx - Math.sin(fz * 0.45) * 0.55);
+        if (distStream < 2.2 || (fz > -4.5 && fz < 12 && pathDist < 1.25)) continue;
+
+        const fy = getEdenTerrainHeight(fx, fz);
+        const fGroup = new THREE.Group();
+        fGroup.position.set(fx, fy, fz);
+        const h = 0.22 + (i % 3) * 0.06;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, h, 5), stemMat);
+        stem.position.y = h * 0.5;
+        const head = new THREE.Group();
+        head.position.y = h;
+        head.rotation.x = 0.15;
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), centerMat);
+        head.add(center);
+        const pMat = petalMats[i % petalMats.length];
+        for (let p = 0; p < 5; p++) {
+          const ang = (p / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), pMat);
+          petal.scale.set(1.2, 0.35, 0.8);
+          petal.position.set(Math.cos(ang) * 0.055, 0, Math.sin(ang) * 0.055);
+          petal.rotation.y = -ang;
+          head.add(petal);
+        }
+        fGroup.add(stem, head);
+        root.add(fGroup);
       }
 
-      // Animales realistas en el Jardín de Edén: Ciervo con astas, Cordero lanudo, Conejos y Aves
+      // Animales realistas en el Jardín de Edén: Ciervo con astas, Cordero lanudo, Conejos, León, Tigre y Cebra
       const makeDeer = () => {
         const d = new THREE.Group();
         const fur = new THREE.MeshStandardMaterial({ color: '#9c6644', roughness: 0.78 });
@@ -1005,7 +1122,7 @@ export function buildInteriorScene(stationId) {
       };
 
       const deer = makeDeer();
-      deer.position.set(4.8, 0, 2.2);
+      deer.position.set(4.8, getEdenTerrainHeight(4.8, 2.2), 2.2);
       deer.rotation.y = -0.8;
       root.add(deer);
 
@@ -1015,7 +1132,6 @@ export function buildInteriorScene(stationId) {
         const faceMat = new THREE.MeshStandardMaterial({ color: '#d5bdaf', roughness: 0.75 });
         const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42' });
 
-        // Cuerpo lanudo con múltiples esferas suaves
         [
           [0, 0.42, 0, 0.24],
           [0.08, 0.45, 0.12, 0.18],
@@ -1056,7 +1172,7 @@ export function buildInteriorScene(stationId) {
       };
 
       const lamb = makeLamb();
-      lamb.position.set(2.4, 0, -0.8);
+      lamb.position.set(2.4, getEdenTerrainHeight(2.4, -0.8), -0.8);
       lamb.rotation.y = 0.6;
       root.add(lamb);
 
@@ -1090,9 +1206,9 @@ export function buildInteriorScene(stationId) {
       };
 
       const rabbit1 = makeRabbit();
-      rabbit1.position.set(-2.2, 0, 3.2);
+      rabbit1.position.set(-2.2, getEdenTerrainHeight(-2.2, 3.2), 3.2);
       const rabbit2 = makeRabbit();
-      rabbit2.position.set(2.5, 0, 4.4);
+      rabbit2.position.set(2.5, getEdenTerrainHeight(2.5, 4.4), 4.4);
 
       const lion = makeLion();
       lion.position.set(4.6, getEdenTerrainHeight(4.6, 5.2), 5.2);
@@ -1108,26 +1224,74 @@ export function buildInteriorScene(stationId) {
 
       root.add(rabbit1, rabbit2, lion, tiger, zebra);
 
-      // Aves con cuerpo, cabeza, pico y alas curvas volando en círculo
+      // Aves con alas orgánicas ahusadas y cola en abanico
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.quadraticCurveTo(0.18, 0.08, 0.36, 0.02);
+      wingShape.quadraticCurveTo(0.20, -0.06, 0, -0.08);
+      wingShape.closePath();
+      const wingGeoR = new THREE.ShapeGeometry(wingShape, 6);
+      wingGeoR.rotateX(-Math.PI / 2);
+      const wingGeoL = wingGeoR.clone();
+      wingGeoL.scale(-1, 1, 1);
+
       const birds = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         const b = new THREE.Group();
-        const bMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#ffe8a3', emissiveIntensity: 0.2 });
+        const bMat = new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? '#f8fafc' : '#fde68a',
+          emissive: '#ffe8a3',
+          emissiveIntensity: 0.18,
+          side: THREE.DoubleSide
+        });
         const body = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), bMat);
-        body.scale.set(0.8, 0.8, 1.8);
-        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 6), new THREE.MeshStandardMaterial({ color: '#ffb703' }));
+        body.scale.set(0.8, 0.75, 1.85);
+        const tailFan = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 4), bMat);
+        tailFan.rotation.x = -Math.PI / 2;
+        tailFan.scale.set(1.4, 1, 0.25);
+        tailFan.position.z = -0.16;
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.065, 6), new THREE.MeshStandardMaterial({ color: '#ffb703' }));
         beak.rotation.x = Math.PI / 2;
         beak.position.z = 0.14;
-        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.14), bMat);
-        wingL.position.x = -0.16;
-        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.14), bMat);
-        wingR.position.x = 0.16;
-        b.add(body, beak, wingL, wingR);
-        b.userData = { wingL, wingR, angle: (i / 4) * Math.PI * 2, radius: 5 + i * 0.8, y: 5.2 + (i % 2) * 0.8 };
+        const wingL = new THREE.Mesh(wingGeoL, bMat);
+        wingL.position.x = -0.03;
+        const wingR = new THREE.Mesh(wingGeoR, bMat);
+        wingR.position.x = 0.03;
+        b.add(body, tailFan, beak, wingL, wingR);
+        b.userData = { wingL, wingR, angle: (i / 5) * Math.PI * 2, radius: 4.8 + i * 0.75, y: 5.0 + (i % 3) * 0.7 };
         root.add(b);
         birds.push(b);
       }
 
+      // Mariposas animadas cerca de las flores y el claro
+      const butterflies = [];
+      const bfColors = ['#fbbf24', '#f472b6', '#60a5fa', '#fb923c'];
+      for (let i = 0; i < 6; i++) {
+        const bf = new THREE.Group();
+        const wMat = new THREE.MeshStandardMaterial({
+          color: bfColors[i % bfColors.length],
+          emissive: bfColors[i % bfColors.length],
+          emissiveIntensity: 0.25,
+          side: THREE.DoubleSide
+        });
+        const wL = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), wMat);
+        wL.rotation.x = -Math.PI / 2;
+        wL.position.x = -0.03;
+        const wR = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), wMat);
+        wR.rotation.x = -Math.PI / 2;
+        wR.position.x = 0.03;
+        bf.add(wL, wR);
+        bf.userData = {
+          wL, wR,
+          cx: (i % 2 === 0 ? -1 : 1) * (1.8 + (i % 3) * 1.1),
+          cz: -1.0 + i * 1.3,
+          phase: i * 1.3
+        };
+        root.add(bf);
+        butterflies.push(bf);
+      }
+
+      // Adán y Eva + fruto prohibido compartido en mano de Eva durante la escena de elección
       const adam = createRealisticCharacter({ robeColor: '#e9edc9', hairColor: '#4a3525', scale: 1.06 });
       const eve = createRealisticCharacter({
         robeColor: '#faedcd',
@@ -1136,48 +1300,79 @@ export function buildInteriorScene(stationId) {
         gender: 'female',
         hasLongHair: true
       });
+      const heldFruit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 10, 10),
+        new THREE.MeshStandardMaterial({ color: '#e63946', emissive: '#e63946', emissiveIntensity: 0.5, roughness: 0.25 })
+      );
+      heldFruit.position.set(0, -0.58, 0.06);
+      heldFruit.visible = false;
+      eve.rightArm.shoulder.add(heldFruit);
       root.add(adam.group, eve.group);
 
       animatables.push((t) => {
-        // Caminar pausado de Adán y Eva sin saltos, con pausas al llegar a cada extremo
-        const cycle = t % 16.0;
-        let walkZ = -1.5;
-        let dir = 0;
+        // Ciclo narrativo de 20s:
+        // 0-5s: caminan juntos hacia el Árbol de la Ciencia; 5-10s: contemplan y toman el fruto;
+        // 10-16s: avanzan juntos por el sendero hacia el umbral de la mortalidad; 16-20s: regresan suavemente
+        const cycle = t % 20.0;
+        let ax = -0.65, az = -1.2, ex = 0.65, ez = -1.2;
+        let aDir = 0, eDir = 0;
         let isWalking = false;
+        let reachFruit = 0;
 
         if (cycle < 5.0) {
           const p = THREE.MathUtils.smoothstep(cycle, 0.0, 5.0);
-          walkZ = -1.5 + p * 6.0;
-          dir = 0;
-          isWalking = cycle > 0.25 && cycle < 4.75;
-        } else if (cycle < 8.0) {
-          walkZ = 4.5;
-          dir = 0;
+          ax = THREE.MathUtils.lerp(-0.6, -1.65, p);
+          az = THREE.MathUtils.lerp(2.2, -1.25, p);
+          ex = THREE.MathUtils.lerp(0.6, -0.85, p);
+          ez = THREE.MathUtils.lerp(2.2, -1.45, p);
+          aDir = Math.PI + 0.35;
+          eDir = Math.PI + 0.45;
+          isWalking = cycle > 0.3 && cycle < 4.7;
+        } else if (cycle < 10.0) {
+          ax = -1.65;
+          az = -1.25;
+          ex = -0.85;
+          ez = -1.45;
+          aDir = Math.PI + 0.35;
+          eDir = Math.PI + 0.48;
           isWalking = false;
-        } else if (cycle < 13.0) {
-          const p = THREE.MathUtils.smoothstep(cycle, 8.0, 13.0);
-          walkZ = 4.5 - p * 6.0;
-          dir = Math.PI;
-          isWalking = cycle > 8.25 && cycle < 12.75;
+          reachFruit = THREE.MathUtils.smoothstep(cycle, 5.2, 6.8) * (1 - THREE.MathUtils.smoothstep(cycle, 9.0, 10.0));
+        } else if (cycle < 16.0) {
+          const p = THREE.MathUtils.smoothstep(cycle, 10.0, 16.0);
+          ax = THREE.MathUtils.lerp(-1.65, -0.58, p);
+          az = THREE.MathUtils.lerp(-1.25, 5.2, p);
+          ex = THREE.MathUtils.lerp(-0.85, 0.58, p);
+          ez = THREE.MathUtils.lerp(-1.45, 5.2, p);
+          aDir = 0;
+          eDir = 0;
+          isWalking = cycle > 10.3 && cycle < 15.7;
         } else {
-          walkZ = -1.5;
-          dir = Math.PI;
-          isWalking = false;
+          const p = THREE.MathUtils.smoothstep(cycle, 16.0, 20.0);
+          ax = THREE.MathUtils.lerp(-0.58, -0.6, p);
+          az = THREE.MathUtils.lerp(5.2, 2.2, p);
+          ex = THREE.MathUtils.lerp(0.58, 0.6, p);
+          ez = THREE.MathUtils.lerp(5.2, 2.2, p);
+          aDir = Math.PI;
+          eDir = Math.PI;
+          isWalking = cycle > 16.3 && cycle < 19.7;
         }
 
-        const yAdam = getEdenTerrainHeight(-0.65, walkZ);
-        const yEve = getEdenTerrainHeight(0.65, walkZ);
-        adam.group.position.set(-0.65, yAdam, walkZ);
-        eve.group.position.set(0.65, yEve, walkZ);
-        adam.group.rotation.y = dir;
-        eve.group.rotation.y = dir;
+        const yAdam = getEdenTerrainHeight(ax, az);
+        const yEve = getEdenTerrainHeight(ex, ez);
+        adam.group.position.set(ax, yAdam, az);
+        eve.group.position.set(ex, yEve, ez);
+        adam.group.rotation.y = aDir;
+        eve.group.rotation.y = eDir;
 
-        const armSwing = isWalking ? Math.sin(t * 2.2) * 0.24 : 0;
-        const legSwing = isWalking ? Math.sin(t * 2.2) * 0.22 : 0;
+        const armSwing = isWalking ? Math.sin(t * 2.4) * 0.24 : 0;
+        const legSwing = isWalking ? Math.sin(t * 2.4) * 0.22 : 0;
         adam.leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(adam.leftArm.shoulder.rotation.x, armSwing, 0.12);
         adam.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(adam.rightArm.shoulder.rotation.x, -armSwing, 0.12);
         eve.leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(eve.leftArm.shoulder.rotation.x, -armSwing, 0.12);
-        eve.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(eve.rightArm.shoulder.rotation.x, armSwing, 0.12);
+
+        const eveReachAngle = reachFruit > 0.05 ? -reachFruit * 1.15 : armSwing;
+        eve.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(eve.rightArm.shoulder.rotation.x, eveReachAngle, 0.12);
+        heldFruit.visible = reachFruit > 0.35;
 
         adam.leftLeg.legPivot.rotation.x = THREE.MathUtils.lerp(adam.leftLeg.legPivot.rotation.x, -legSwing, 0.12);
         adam.rightLeg.legPivot.rotation.x = THREE.MathUtils.lerp(adam.rightLeg.legPivot.rotation.x, legSwing, 0.12);
@@ -1185,23 +1380,33 @@ export function buildInteriorScene(stationId) {
         eve.rightLeg.legPivot.rotation.x = THREE.MathUtils.lerp(eve.rightLeg.legPivot.rotation.x, -legSwing, 0.12);
 
         if (!isWalking) {
-          adam.head.rotation.y = Math.sin(t * 0.8) * 0.18;
-          eve.head.rotation.y = -Math.sin(t * 0.8) * 0.18;
+          adam.head.rotation.y = Math.sin(t * 0.8) * 0.16;
+          eve.head.rotation.y = -Math.sin(t * 0.8) * 0.16;
         } else {
           adam.head.rotation.y = THREE.MathUtils.lerp(adam.head.rotation.y, 0, 0.1);
           eve.head.rotation.y = THREE.MathUtils.lerp(eve.head.rotation.y, 0, 0.1);
         }
 
-        // Conejos: ciclo natural de pequeños saltos avanzando + pausas para olfatear el suelo
+        // Balanceo sutil de la serpiente en el Árbol de la Ciencia
+        serpentHead.rotation.y = Math.sin(t * 1.4) * 0.22;
+        serpentHead.position.y = 2.27 + Math.sin(t * 1.9) * 0.03;
+
+        // Pulso suave de la luz del Árbol de la Vida
+        lifeLight.intensity = 1.45 + Math.sin(t * 1.6) * 0.25;
+
+        // Conejos: saltos anclados al terreno
         const r1Cycle = t % 4.2;
         const r1Hop = r1Cycle < 1.4 ? Math.abs(Math.sin(r1Cycle * Math.PI * 2.15)) * 0.12 : 0;
         const r1Step = r1Cycle < 1.4 ? (r1Cycle / 1.4) * 0.35 : 0.35 * (1 - (r1Cycle - 1.4) / 2.8);
-        rabbit1.position.set(-2.2 + r1Step, r1Hop, 3.2 + Math.sin(t * 0.3) * 0.25);
+        const r1x = -2.2 + r1Step;
+        const r1z = 3.2 + Math.sin(t * 0.3) * 0.25;
+        rabbit1.position.set(r1x, getEdenTerrainHeight(r1x, r1z) + r1Hop, r1z);
         rabbit1.rotation.y = r1Cycle < 1.4 ? 0.8 : 0.8 + Math.sin(t * 4) * 0.08;
 
         const r2Cycle = (t + 2.0) % 4.6;
         const r2Hop = r2Cycle < 1.2 ? Math.abs(Math.sin(r2Cycle * Math.PI * 2.0)) * 0.10 : 0;
-        rabbit2.position.set(2.5, r2Hop, 4.4 + (r2Cycle < 1.2 ? r2Cycle * 0.22 : 0.26 * (1 - (r2Cycle - 1.2) / 3.4)));
+        const r2z = 4.4 + (r2Cycle < 1.2 ? r2Cycle * 0.22 : 0.26 * (1 - (r2Cycle - 1.2) / 3.4));
+        rabbit2.position.set(2.5, getEdenTerrainHeight(2.5, r2z) + r2Hop, r2z);
         rabbit2.rotation.y = -0.6 + Math.sin(t * 1.1) * 0.15;
 
         deer.rotation.y = -0.8 + Math.sin(t * 0.7) * 0.15;
@@ -1210,7 +1415,6 @@ export function buildInteriorScene(stationId) {
         }
         lamb.rotation.y = 0.6 + Math.cos(t * 0.9) * 0.12;
 
-        // León, Tigre y Cebra con respiración y movimiento natural de cabeza
         if (lion.userData.head) {
           lion.userData.head.rotation.y = Math.sin(t * 0.6) * 0.18;
           lion.userData.head.rotation.x = Math.sin(t * 1.1) * 0.06;
@@ -1227,9 +1431,21 @@ export function buildInteriorScene(stationId) {
           const a = b.userData.angle + t * 0.45;
           b.position.set(Math.cos(a) * b.userData.radius, b.userData.y, Math.sin(a) * b.userData.radius);
           b.rotation.y = -a;
-          const flap = Math.sin(t * 8 + b.userData.angle) * 0.45;
+          const flap = Math.sin(t * 8 + b.userData.angle) * 0.52;
           b.userData.wingL.rotation.z = flap;
           b.userData.wingR.rotation.z = -flap;
+        });
+
+        butterflies.forEach((bf) => {
+          const p = t * 1.7 + bf.userData.phase;
+          const bx = bf.userData.cx + Math.cos(p * 0.6) * 0.75;
+          const bz = bf.userData.cz + Math.sin(p * 0.8) * 0.75;
+          const by = getEdenTerrainHeight(bx, bz) + 0.65 + Math.sin(p * 1.9) * 0.22;
+          bf.position.set(bx, by, bz);
+          bf.rotation.y = -p * 0.6;
+          const f = Math.sin(t * 16 + bf.userData.phase) * 0.85;
+          bf.userData.wL.rotation.z = f;
+          bf.userData.wR.rotation.z = -f;
         });
       });
       break;

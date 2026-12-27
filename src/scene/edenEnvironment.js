@@ -352,26 +352,157 @@ export function buildProceduralEdenEnvironment() {
   if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
   group.add(grassInst);
 
-  // 5. Rayos de luz volumétricos (God Rays) desde el amanecer
-  const rayMat = new THREE.MeshBasicMaterial({
-    color: '#ffe8a3',
+  // 5. Rayos de luz volumétricos (God Rays) con shader GLSL de desvanecimiento Fresnel y vertical
+  const rayMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.085,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
-    side: THREE.DoubleSide
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: uniforms.uTime,
+      uColor: { value: new THREE.Color('#ffe8a3') }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float edgeFade = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+        float vFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.3, vUv.y);
+        float shimmer = 0.8 + 0.2 * sin(vUv.x * 16.0 + uTime * 0.65);
+        float alpha = edgeFade * vFade * shimmer * 0.14;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `
   });
   [
-    [2.5, 6.5, -3.0, 2.6],
-    [-1.8, 6.8, -1.5, 2.2],
+    [2.8, 6.6, -3.2, 2.7],
+    [-2.0, 6.8, -2.0, 2.3],
     [5.2, 6.2, -5.0, 3.0],
     [-4.2, 6.0, 1.5, 2.0]
   ].forEach(([rx, ry, rz, rr]) => {
-    const ray = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.35, rr, 16, 16, 1, true), rayMat);
+    const ray = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.32, rr, 16, 20, 1, true), rayMat);
     ray.position.set(rx, ry, rz);
-    ray.rotation.z = 0.38;
+    ray.rotation.z = 0.36;
     ray.rotation.x = 0.18;
     group.add(ray);
+  });
+
+  // 5b. Helechos / arbustos frondosos instanciados con viento (anclados al terreno)
+  const fernCount = 240;
+  const fernGeo = new THREE.ConeGeometry(0.28, 0.52, 5);
+  fernGeo.translate(0, 0.26, 0);
+  const fernMat = new THREE.MeshStandardMaterial({
+    color: '#3f7d3a',
+    roughness: 0.82
+  });
+  fernMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      /* glsl */ `
+      #include <begin_vertex>
+      float fh = clamp(position.y / 0.52, 0.0, 1.0);
+      vec4 fw = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      transformed.x += sin(uTime * 2.1 + fw.x * 0.9 + fw.z * 0.6) * 0.06 * fh;
+      `
+    );
+  };
+  const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, fernCount);
+  fernInst.castShadow = true;
+  fernInst.receiveShadow = true;
+  let fernPlaced = 0;
+  for (let i = 0; i < fernCount * 3 && fernPlaced < fernCount; i++) {
+    const fx = (hash2(i * 2.31, 8.1) - 0.5) * 30;
+    const fz = (hash2(9.7, i * 1.93) - 0.5) * 30;
+    const distStream = Math.abs(fx - streamCenterX(fz));
+    const pathDist = Math.abs(fx - Math.sin(fz * 0.45) * 0.55);
+    if (distStream < 2.2 || (fz > -3.5 && fz < 10.5 && pathDist < 1.6)) continue;
+    const fy = getEdenTerrainHeight(fx, fz);
+    dummy.position.set(fx, fy - 0.03, fz);
+    dummy.rotation.set(
+      (hash2(i, 1.2) - 0.5) * 0.35,
+      hash2(i, 2.4) * Math.PI * 2,
+      (hash2(i, 3.6) - 0.5) * 0.35
+    );
+    const fs = 0.7 + hash2(i, 4.8) * 0.9;
+    dummy.scale.set(fs * 1.25, fs * 0.85, fs * 1.25);
+    dummy.updateMatrix();
+    fernInst.setMatrixAt(fernPlaced, dummy.matrix);
+    bladeCol.setHSL(0.28 + hash2(i, 5.9) * 0.05, 0.46, 0.24 + hash2(i, 6.7) * 0.14);
+    fernInst.setColorAt(fernPlaced, bladeCol);
+    fernPlaced++;
+  }
+  fernInst.count = fernPlaced;
+  fernInst.instanceMatrix.needsUpdate = true;
+  if (fernInst.instanceColor) fernInst.instanceColor.needsUpdate = true;
+  group.add(fernInst);
+
+  // 5c. Juncos en la orilla del río y nenúfares flotantes en el estanque
+  const reedMat = new THREE.MeshStandardMaterial({ color: '#4d7c3f', roughness: 0.78 });
+  const cattailMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.9 });
+  for (let i = 0; i < 24; i++) {
+    const rz = -6.0 + i * 0.95;
+    const side = i % 2 === 0 ? -1 : 1;
+    const pondBulge = rz > -5 ? Math.exp(-Math.pow((rz - 1.2) / 3.2, 2)) * 1.65 : 0;
+    const rx = streamCenterX(rz) + side * (1.38 + pondBulge + hash2(i, 71.1) * 0.35);
+    const ry = getEdenTerrainHeight(rx, rz);
+    const reedGroup = new THREE.Group();
+    reedGroup.position.set(rx, ry - 0.05, rz);
+    for (let s = 0; s < 3; s++) {
+      const h = 0.65 + hash2(i + s, 72.3) * 0.45;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, h, 5), reedMat);
+      stalk.position.set((s - 1) * 0.07, h * 0.5, (hash2(s, i) - 0.5) * 0.08);
+      stalk.rotation.z = (hash2(i, s + 3) - 0.5) * 0.22;
+      reedGroup.add(stalk);
+      if (s === 1) {
+        const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.12, 4, 6), cattailMat);
+        head.position.set(stalk.position.x, h * 0.85, stalk.position.z);
+        head.rotation.z = stalk.rotation.z;
+        reedGroup.add(head);
+      }
+    }
+    group.add(reedGroup);
+  }
+
+  const lilyPadMat = new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.55, side: THREE.DoubleSide });
+  const lotusMat = new THREE.MeshStandardMaterial({
+    color: '#fbcfe8',
+    emissive: '#f472b6',
+    emissiveIntensity: 0.18,
+    roughness: 0.4
+  });
+  const lilyCoords = [
+    [-0.7, -0.5], [0.9, 0.4], [-0.4, 1.5], [0.8, 2.3], [0.1, 3.1]
+  ];
+  lilyCoords.forEach(([ox, lz], idx) => {
+    const lx = streamCenterX(lz) + ox;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.015, 14, 1, false, 0, Math.PI * 1.85), lilyPadMat);
+    pad.position.set(lx, -0.005, lz);
+    pad.rotation.y = idx * 1.4;
+    group.add(pad);
+    if (idx % 2 === 0) {
+      const lotus = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.11, 6), lotusMat);
+      lotus.position.set(lx, 0.04, lz);
+      lotus.rotation.x = Math.PI;
+      group.add(lotus);
+    }
   });
 
   // 6. Partículas de polen / luciérnagas doradas
@@ -414,27 +545,29 @@ export function createOrganicTree({
   foliageColor = '#2d6a4f',
   fruitColor = null,
   scale = 1,
-  timeUniform = null
+  timeUniform = null,
+  variant = 'standard'
 } = {}) {
   const tree = new THREE.Group();
+  const barkSecondary = variant === 'life' ? '#8b7355' : variant === 'knowledge' ? '#241811' : '#2f1f14';
   const barkMat = new THREE.MeshStandardMaterial({
-    map: getStoneTexture(trunkColor, '#2f1f14'),
-    roughness: 0.92
+    map: getStoneTexture(trunkColor, barkSecondary),
+    roughness: variant === 'life' ? 0.78 : 0.92
   });
 
-  // Tronco principal sinuoso
+  // Tronco principal sinuoso (más retorcido para el Árbol de la Ciencia)
+  const twist = variant === 'knowledge' ? 2.2 : variant === 'life' ? 0.85 : 1.0;
   const trunkCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.06, 0.8, 0.04),
-    new THREE.Vector3(-0.04, 1.7, -0.03),
-    new THREE.Vector3(0.02, 2.5, 0.02)
+    new THREE.Vector3(0.06 * twist, 0.8, 0.04 * twist),
+    new THREE.Vector3(-0.05 * twist, 1.7, -0.04 * twist),
+    new THREE.Vector3(0.02, 2.55, 0.02)
   ]);
-  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, 0.22, 10, false);
-  // Ensanchar base y afinar hacia la copa
+  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 14, 0.23, 10, false);
   const tPos = trunkGeo.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     const py = tPos.getY(i);
-    const taper = Math.max(0.45, 1.35 - (py / 2.5) * 0.78);
+    const taper = Math.max(0.42, 1.38 - (py / 2.55) * 0.8);
     tPos.setX(i, tPos.getX(i) * taper);
     tPos.setZ(i, tPos.getZ(i) * taper);
   }
@@ -444,45 +577,65 @@ export function createOrganicTree({
   trunk.receiveShadow = true;
   tree.add(trunk);
 
-  // Raíces en la base
-  for (let r = 0; r < 4; r++) {
-    const ang = (r / 4) * Math.PI * 2 + 0.3;
+  // Raíces en la base (más marcadas)
+  const rootCount = variant === 'standard' ? 4 : 6;
+  for (let r = 0; r < rootCount; r++) {
+    const ang = (r / rootCount) * Math.PI * 2 + 0.3;
     const rootCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(ang) * 0.14, 0.45, Math.sin(ang) * 0.14),
-      new THREE.Vector3(Math.cos(ang) * 0.36, 0.12, Math.sin(ang) * 0.36),
-      new THREE.Vector3(Math.cos(ang) * 0.52, -0.04, Math.sin(ang) * 0.52)
+      new THREE.Vector3(Math.cos(ang) * 0.14, 0.48, Math.sin(ang) * 0.14),
+      new THREE.Vector3(Math.cos(ang) * 0.38, 0.13, Math.sin(ang) * 0.38),
+      new THREE.Vector3(Math.cos(ang) * 0.58, -0.05, Math.sin(ang) * 0.58)
     ]);
-    const rMesh = new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 6, 0.075, 6, false), barkMat);
+    const rMesh = new THREE.Mesh(new THREE.TubeGeometry(rootCurve, 7, 0.075, 6, false), barkMat);
     rMesh.castShadow = true;
     tree.add(rMesh);
   }
 
-  // 5 Ramas principales curvadas hacia afuera
+  // Ramas principales + ramitas secundarias
   const branchTips = [];
-  for (let b = 0; b < 5; b++) {
-    const ang = (b / 5) * Math.PI * 2 + 0.2;
-    const len = 1.05 + (b % 2) * 0.3;
+  const mainBranches = variant === 'standard' ? 5 : 6;
+  for (let b = 0; b < mainBranches; b++) {
+    const ang = (b / mainBranches) * Math.PI * 2 + 0.2;
+    const len = 1.08 + (b % 2) * 0.32;
     const tip = new THREE.Vector3(Math.cos(ang) * len, 2.75 + (b % 2) * 0.35, Math.sin(ang) * len);
     branchTips.push(tip);
+    const mid = new THREE.Vector3(tip.x * 0.5, 2.35, tip.z * 0.5);
     const bCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 1.95 + (b % 2) * 0.15, 0),
-      new THREE.Vector3(tip.x * 0.5, 2.38, tip.z * 0.5),
+      new THREE.Vector3(0, 1.92 + (b % 2) * 0.15, 0),
+      mid,
       tip
     ]);
     const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 8, 0.085, 7, false), barkMat);
     bMesh.castShadow = true;
     tree.add(bMesh);
-  }
-  branchTips.push(new THREE.Vector3(0, 3.25, 0));
 
-  // Copa densa de racimos de hojas instanciadas (140 racimos) con variación tonal y viento
-  const leafCount = 140;
+    // Ramita secundaria
+    const subAng = ang + (b % 2 === 0 ? 0.55 : -0.55);
+    const subTip = new THREE.Vector3(
+      mid.x + Math.cos(subAng) * 0.68,
+      mid.y + 0.62,
+      mid.z + Math.sin(subAng) * 0.68
+    );
+    branchTips.push(subTip);
+    const subMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([mid, subTip]), 5, 0.042, 5, false),
+      barkMat
+    );
+    subMesh.castShadow = true;
+    tree.add(subMesh);
+  }
+  branchTips.push(new THREE.Vector3(0, 3.35, 0));
+
+  // Copa densa de racimos de hojas instanciadas con variación tonal y viento
+  const leafCount = variant === 'standard' ? 140 : 185;
   const leafGeo = new THREE.DodecahedronGeometry(0.24, 0);
   leafGeo.scale(1.25, 0.72, 1.15);
   const baseCol = new THREE.Color(foliageColor);
   const leafMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.76,
+    emissive: variant === 'life' ? '#fde68a' : '#000000',
+    emissiveIntensity: variant === 'life' ? 0.16 : 0.0,
+    roughness: variant === 'life' ? 0.58 : 0.76,
     metalness: 0.02
   });
   if (timeUniform) {
@@ -508,9 +661,9 @@ export function createOrganicTree({
   const cTmp = new THREE.Color();
   for (let i = 0; i < leafCount; i++) {
     const center = branchTips[i % branchTips.length];
-    const rx = (hash2(i * 2.1, 1.3) - 0.5) * 1.35;
-    const ry = (hash2(i * 3.7, 2.9) - 0.4) * 0.85;
-    const rz = (hash2(i * 5.3, 4.1) - 0.5) * 1.35;
+    const rx = (hash2(i * 2.1, 1.3) - 0.5) * 1.25;
+    const ry = (hash2(i * 3.7, 2.9) - 0.4) * 0.82;
+    const rz = (hash2(i * 5.3, 4.1) - 0.5) * 1.25;
     dummy.position.set(center.x + rx, center.y + ry, center.z + rz);
     dummy.rotation.set(hash2(i, 6.1) * 2, hash2(i, 7.2) * 3, hash2(i, 8.3) * 2);
     const s = 0.65 + hash2(i, 9.4) * 0.85;
@@ -523,7 +676,7 @@ export function createOrganicTree({
     cTmp.setHSL(
       hsl.h + (hash2(i, 10.1) - 0.5) * 0.04,
       THREE.MathUtils.clamp(hsl.s + (hash2(i, 11.2) - 0.5) * 0.15, 0.25, 0.85),
-      THREE.MathUtils.clamp(hsl.l + (ry > 0.15 ? 0.08 : -0.06), 0.16, 0.62)
+      THREE.MathUtils.clamp(hsl.l + (ry > 0.15 ? 0.09 : -0.06), 0.16, 0.68)
     );
     foliageInst.setColorAt(i, cTmp);
   }
@@ -535,19 +688,66 @@ export function createOrganicTree({
     const fMat = new THREE.MeshStandardMaterial({
       color: fruitColor,
       emissive: fruitColor,
-      emissiveIntensity: 0.45,
-      roughness: 0.3
+      emissiveIntensity: variant === 'life' ? 0.72 : 0.42,
+      roughness: 0.24,
+      metalness: 0.08
     });
-    for (let i = 0; i < 8; i++) {
-      const tip = branchTips[i % 5];
-      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), fMat);
-      fruit.position.set(
-        tip.x + (hash2(i, 15.1) - 0.5) * 0.7,
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.9 });
+    const leafAccentMat = new THREE.MeshStandardMaterial({ color: '#52b788', roughness: 0.65, side: THREE.DoubleSide });
+    const fruitCount = variant === 'standard' ? 8 : 11;
+    for (let i = 0; i < fruitCount; i++) {
+      const tip = branchTips[i % mainBranches];
+      const fGroup = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 12), fMat);
+      body.scale.set(1.0, 0.92, 1.0);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.09, 5), stemMat);
+      stem.position.y = 0.11;
+      const smallLeaf = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), leafAccentMat);
+      smallLeaf.position.set(0.035, 0.13, 0);
+      smallLeaf.rotation.z = -0.9;
+      fGroup.add(body, stem, smallLeaf);
+      fGroup.position.set(
+        tip.x + (hash2(i, 15.1) - 0.5) * 0.68,
         tip.y - 0.25 + (hash2(i, 16.2) - 0.5) * 0.3,
-        tip.z + (hash2(i, 17.3) - 0.5) * 0.7
+        tip.z + (hash2(i, 17.3) - 0.5) * 0.68
       );
-      tree.add(fruit);
+      tree.add(fGroup);
     }
+  }
+
+  // Halo luminoso suave para el Árbol de la Vida (desvanecimiento radial Fresnel sin bordes duros)
+  if (variant === 'life') {
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(2.2, 24, 18),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uColor: { value: new THREE.Color('#fef3c7') } },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            float rim = pow(max(dot(normalize(vNormalW), V), 0.0), 2.4);
+            gl_FragColor = vec4(uColor, rim * 0.16);
+          }
+        `
+      })
+    );
+    halo.position.y = 2.85;
+    tree.add(halo);
   }
 
   tree.scale.setScalar(scale);

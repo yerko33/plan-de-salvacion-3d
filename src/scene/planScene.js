@@ -356,30 +356,58 @@ export class PlanScene {
       group.add(orbit);
       group.userData.animRing = orbit;
     } else if (st.id === 'fall') {
-      // Jardín de Edén en miniatura: colina verde, Árbol de la Ciencia y frutos
+      // Jardín de Edén en miniatura: colina verde, río, Árbol de la Ciencia, Árbol de la Vida y Adán y Eva
       const mound = new THREE.Mesh(
-        new THREE.SphereGeometry(r * 0.68, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.SphereGeometry(r * 0.72, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
         new THREE.MeshStandardMaterial({ color: '#4f9d69', roughness: 0.85 })
       );
-      mound.position.y = -0.6;
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.22, 1.35, 10),
-        new THREE.MeshStandardMaterial({ color: '#6f4e37', roughness: 0.9 })
+      mound.position.y = -0.62;
+      group.add(mound);
+
+      const miniRiver = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.04, r * 1.15),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.25, roughness: 0.2 })
       );
-      trunk.position.y = 0.25;
-      const canopy = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.78, 1),
-        new THREE.MeshStandardMaterial({ color: '#2d6a4f', emissive: '#1b4332', emissiveIntensity: 0.2, roughness: 0.75 })
-      );
-      canopy.position.y = 1.05;
-      group.add(mound, trunk, canopy);
-      [[-0.38, 0.95, 0.55], [0.42, 1.05, 0.45], [0, 0.82, 0.68]].forEach(([fx, fy, fz]) => {
-        const fruit = new THREE.Mesh(
-          new THREE.SphereGeometry(0.13, 10, 10),
-          new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#f59e0b', emissiveIntensity: 0.45 })
+      miniRiver.position.set(-0.55, 0.06, 0.1);
+      miniRiver.rotation.y = 0.22;
+      group.add(miniRiver);
+
+      const buildMiniTree = (tx, tz, foliageCol, fruitCol, hScale) => {
+        const tg = new THREE.Group();
+        tg.position.set(tx, 0.05, tz);
+        const tr = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.14, 0.95 * hScale, 8),
+          new THREE.MeshStandardMaterial({ color: '#6f4e37', roughness: 0.9 })
         );
-        fruit.position.set(fx, fy, fz);
-        group.add(fruit);
+        tr.position.y = 0.45 * hScale;
+        const can = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.55 * hScale, 1),
+          new THREE.MeshStandardMaterial({ color: foliageCol, emissive: foliageCol, emissiveIntensity: 0.15, roughness: 0.72 })
+        );
+        can.position.y = 1.05 * hScale;
+        tg.add(tr, can);
+        [[-0.25, 0.95, 0.35], [0.28, 1.05, 0.3], [0, 0.85, 0.45]].forEach(([fx, fy, fz]) => {
+          const fr = new THREE.Mesh(
+            new THREE.SphereGeometry(0.09, 8, 8),
+            new THREE.MeshStandardMaterial({ color: fruitCol, emissive: fruitCol, emissiveIntensity: 0.55 })
+          );
+          fr.position.set(fx * hScale, fy * hScale, fz * hScale);
+          tg.add(fr);
+        });
+        group.add(tg);
+      };
+
+      buildMiniTree(-0.35, -0.35, '#2d6a4f', '#ef4444', 1.0);
+      buildMiniTree(0.58, -0.42, '#74c69d', '#fef08a', 1.08);
+
+      // Siluetas de Adán y Eva en el claro
+      [[-0.14, '#e9edc9'], [0.14, '#faedcd']].forEach(([px, col]) => {
+        const fig = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.075, 0.24, 4, 8),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
+        );
+        fig.position.set(px, 0.25, 0.48);
+        group.add(fig);
       });
     } else if (st.id === 'veil') {
       // Portal luminoso con pilares laterales y cortina translúcida
