@@ -602,20 +602,32 @@ export class PlanScene {
       hopeOrb.position.set(0, 0.25, 0.2);
       group.add(hopeBeam, hopeOrb);
     } else if (st.id === 'resurrection') {
-      // Sepulcro abierto de mármol + dos anillos entrelazados (cuerpo y espíritu)
-      const tombArch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.18, 12, 24, Math.PI), marbleMat);
-      tombArch.position.y = -0.35;
+      // Sepulcro abierto de mármol + dos anillos entrelazados (cuerpo y espíritu) + haz de gloria
+      const resBase = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.64, 0.28, 20), marbleMat);
+      resBase.position.y = -0.82;
+      const tombArch = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.16, 12, 24, Math.PI), marbleMat);
+      tombArch.position.y = -0.68;
+      const resOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 16),
+        new THREE.MeshBasicMaterial({ color: '#fffbeb' })
+      );
+      resOrb.position.y = 0.05;
+      const resBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.55, 2.4, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      );
+      resBeam.position.y = 0.45;
       const r1 = new THREE.Mesh(
         new THREE.TorusGeometry(r * 0.72, 0.06, 12, 40),
-        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 })
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88 })
       );
       const r2 = new THREE.Mesh(
         new THREE.TorusGeometry(r * 0.72, 0.06, 12, 40),
-        new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.85 })
+        new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.88 })
       );
       r1.rotation.x = Math.PI / 3;
       r2.rotation.y = Math.PI / 3;
-      group.add(tombArch, r1, r2);
+      group.add(resBase, tombArch, resOrb, resBeam, r1, r2);
       group.userData.animRing = r1;
     } else if (st.id === 'celestial') {
       // Ciudadela de cristal y oro + 3 anillos concéntricos (3 grados de gloria)

@@ -3865,10 +3865,142 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'resurrection': {
-      // Juicio Final: salón de mármol blanco y oro de Blender
+      // Resurrección y Juicio Final: salón de mármol blanco y oro de Blender + atmósfera celestial GLSL
       loadStageGLB('models/stage_resurrection.glb', root);
 
-      root.add(createLightShaft(0, 8, -5.5, 2.5, 5.5, 16, '#ffffff', 0.16));
+      const resTime = { value: 0 };
+
+      // Helper para haces de luz volumétricos Fresnel suaves
+      const makeResBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.18) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: resTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+              float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.28, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 14.0 + uTime * 0.7);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 24, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
+
+      root.add(
+        makeResBeam(0, 8.2, -5.5, 2.3, 5.4, 16.5, '#ffffff', 0.20),
+        makeResBeam(0.85, 6.2, 1.0, 0.65, 1.85, 12.5, '#fef08a', 0.12)
+      );
+
+      // Piso radiante GLSL bajo el corredor del Juicio Final
+      const judgmentFloorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: resTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float pulse = 0.5 + 0.5 * sin(r * 16.0 - uTime * 1.6);
+            float fade = 1.0 - smoothstep(0.25, 1.0, r);
+            vec3 col = mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.90, 0.55), pulse);
+            gl_FragColor = vec4(col, fade * (0.06 + 0.08 * pulse));
+          }
+        `
+      });
+      const judgmentFloorGlow = new THREE.Mesh(new THREE.CircleGeometry(7.6, 48), judgmentFloorMat);
+      judgmentFloorGlow.rotation.x = -Math.PI / 2;
+      judgmentFloorGlow.position.set(0, 0.04, -0.5);
+      root.add(judgmentFloorGlow);
+
+      // Halos concéntricos de gloria detrás del Trono del Juez Justo
+      const judgeHaloOuter = new THREE.Mesh(
+        new THREE.TorusGeometry(2.65, 0.06, 12, 64),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.7 })
+      );
+      judgeHaloOuter.position.set(0, 3.05, -6.25);
+      const judgeHaloInner = new THREE.Mesh(
+        new THREE.TorusGeometry(2.05, 0.04, 10, 48),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.52 })
+      );
+      judgeHaloInner.position.set(0, 3.05, -6.18);
+      root.add(judgeHaloOuter, judgeHaloInner);
+
+      // Anillos entrelazados en lo alto simbolizando la reunión inseparable de cuerpo y espíritu (Alma 11:43)
+      const reunionGroup = new THREE.Group();
+      reunionGroup.position.set(0, 7.6, -1.5);
+      const bodyRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.05, 12, 56),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 })
+      );
+      const spiritRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.05, 12, 56),
+        new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.72 })
+      );
+      bodyRing.rotation.x = Math.PI / 3;
+      spiritRing.rotation.y = Math.PI / 3;
+      const reunionCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 16, 16),
+        new THREE.MeshBasicMaterial({ color: '#fffbeb', transparent: true, opacity: 0.85 })
+      );
+      reunionGroup.add(bodyRing, spiritRing, reunionCore);
+      root.add(reunionGroup);
+
+      // Partículas ascendentes de resurrección y gloria
+      const resMoteCount = 220;
+      const resMotePos = new Float32Array(resMoteCount * 3);
+      for (let i = 0; i < resMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.5 + ((i * 3.17) % 10.5);
+        resMotePos[i * 3] = Math.cos(a) * rad;
+        resMotePos[i * 3 + 1] = 0.4 + ((i * 2.11) % 9.5);
+        resMotePos[i * 3 + 2] = Math.sin(a) * rad - 1.5;
+      }
+      const resMoteGeo = new THREE.BufferGeometry();
+      resMoteGeo.setAttribute('position', new THREE.BufferAttribute(resMotePos, 3));
+      const resMotes = new THREE.Points(
+        resMoteGeo,
+        new THREE.PointsMaterial({ color: '#fffbeb', size: 0.10, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      root.add(resMotes);
 
       const throne = createThrone('#ffffff', 1.15);
       throne.position.set(0, 0, -5.5);
@@ -3881,7 +4013,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#e2e8f0',
         sashColor: '#ffd97d',
         emissive: '#ffe89c',
-        emissiveIntensity: 0.22,
+        emissiveIntensity: 0.24,
         scale: 1.35,
         hasBeard: true,
         hasLongHair: true,
@@ -3891,6 +4023,29 @@ export function buildInteriorScene(stationId) {
       godJudge.group.position.set(0, 1.38, -4.95);
       godJudge.head.rotation.x = 0.15;
       root.add(godJudge.group);
+
+      // Dos ángeles testigos flanqueando el Trono del Juicio
+      const witnessAngels = [];
+      [-3.1, 3.1].forEach((ax) => {
+        const angel = createRealisticCharacter({
+          archetype: 'angel',
+          robeColor: '#ffffff',
+          skinColor: '#eab696',
+          hairColor: '#c9a66b',
+          sashColor: '#fde68a',
+          emissive: '#fef3c7',
+          emissiveIntensity: 0.18,
+          scale: 1.05,
+          hasWings: true,
+          isSpirit: true
+        });
+        angel.group.position.set(ax, 0.35, -4.6);
+        angel.group.lookAt(0, 0.35, 1.0);
+        angel.leftArm.shoulder.rotation.x = -0.45;
+        angel.rightArm.shoulder.rotation.x = -0.45;
+        root.add(angel.group);
+        witnessAngels.push(angel);
+      });
 
       // Persona siendo juzgada frente al trono (erguida, sin inclinarse ni saltar)
       const judged = createRealisticCharacter({
@@ -3912,7 +4067,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffe066',
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.26,
         scale: 1.12,
         hasBeard: true,
         hasLongHair: true,
@@ -3921,8 +4076,8 @@ export function buildInteriorScene(stationId) {
       advocate.group.position.set(0.85, 0, 1.0);
       advocate.group.lookAt(0, 0, -5.5);
       advocate.head.rotation.x = -0.12;
-      advocate.leftArm.shoulder.rotation.set(-0.4, 0, 0.4); // brazo hacia la persona
-      advocate.rightArm.shoulder.rotation.x = -0.8; // brazo hacia el Padre
+      advocate.leftArm.shoulder.rotation.set(-0.4, 0, 0.4);
+      advocate.rightArm.shoulder.rotation.x = -0.8;
       root.add(advocate.group);
 
       // Más personas en posición de espera detrás/alrededor de Jesucristo y la persona juzgada
@@ -3947,7 +4102,6 @@ export function buildInteriorScene(stationId) {
         });
         waiter.group.position.set(wp.x, 0, wp.z);
         waiter.group.lookAt(0, 0, -5.5);
-        // Postura de espera con manos juntas al frente
         waiter.leftArm.shoulder.rotation.set(-0.45, 0.15, -0.22);
         waiter.leftArm.elbow.rotation.set(-0.85, 0, -0.15);
         waiter.rightArm.shoulder.rotation.set(-0.45, -0.15, 0.22);
@@ -3955,13 +4109,13 @@ export function buildInteriorScene(stationId) {
         root.add(waiter.group);
       });
 
-      // Púlpito con el Libro de la Vida abierto frente al Padre Celestial para que lo lea
+      // Púlpito con el Libro de la Vida abierto e iluminado frente al Padre Celestial
       const pulpit = new THREE.Group();
       pulpit.position.set(0, 1.10, -3.75);
       pulpit.rotation.y = Math.PI;
       const stand = new THREE.Mesh(
         new THREE.CylinderGeometry(0.32, 0.45, 1.45, 16),
-        new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.5, roughness: 0.25 })
+        new THREE.MeshStandardMaterial({ color: '#ffd97d', metalness: 0.55, roughness: 0.25 })
       );
       stand.position.y = 0.725;
       const top = new THREE.Mesh(
@@ -3972,18 +4126,33 @@ export function buildInteriorScene(stationId) {
       top.rotation.x = 0.28;
       const pageL = new THREE.Mesh(
         new THREE.BoxGeometry(0.45, 0.06, 0.65),
-        new THREE.MeshStandardMaterial({ map: getBookPageTexture(), roughness: 0.7 })
+        new THREE.MeshStandardMaterial({ map: getBookPageTexture(), emissive: '#fef3c7', emissiveIntensity: 0.35, roughness: 0.6 })
       );
       pageL.position.set(-0.24, 1.55, 0);
       pageL.rotation.set(0.28, 0, 0.12);
       const pageR = pageL.clone();
       pageR.position.x = 0.24;
       pageR.rotation.z = -0.12;
-      pulpit.add(stand, top, pageL, pageR);
+      const bookLight = new THREE.PointLight('#fef08a', 1.5, 6, 2);
+      bookLight.position.set(0, 1.9, 0);
+      pulpit.add(stand, top, pageL, pageR, bookLight);
       root.add(pulpit);
 
       animatables.push((t) => {
+        resTime.value = t;
+        judgeHaloOuter.rotation.z = t * 0.16;
+        judgeHaloInner.rotation.z = -t * 0.22;
+        bodyRing.rotation.z = t * 0.38;
+        spiritRing.rotation.x = t * 0.32;
+        reunionGroup.position.y = 7.6 + Math.sin(t * 1.2) * 0.15;
+        resMotes.rotation.y = t * 0.04;
+        bookLight.intensity = 1.35 + Math.sin(t * 1.8) * 0.25;
+
+        godJudge.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 0.9) * 0.08;
         advocate.rightArm.shoulder.rotation.x = -0.8 + Math.sin(t * 1.2) * 0.08;
+        witnessAngels.forEach((a, idx) => {
+          a.group.position.y = 0.35 + Math.sin(t * 1.4 + idx * 1.5) * 0.06;
+        });
       });
       break;
     }
