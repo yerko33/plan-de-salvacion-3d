@@ -368,10 +368,172 @@ export function buildInteriorScene(stationId) {
 
   switch (stationId) {
     case 'premortal': {
-      // Concilio en los Cielos: escenario arquitectónico modelado en Blender
+      // Concilio en los Cielos: escenario arquitectónico modelado en Blender + atmósfera celestial GLSL
       loadStageGLB('models/stage_premortal.glb', root);
 
-      root.add(createLightShaft(0, 8, -5.5, 2.5, 6.2, 16, '#fff3b0', 0.16));
+      const preTime = { value: 0 };
+
+      // Haces de luz volumétricos Fresnel suaves sobre el Trono y el Concilio
+      const makePreBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.18) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: preTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+              float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.3, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 14.0 + uTime * 0.7);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 24, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
+
+      root.add(
+        makePreBeam(0, 8.2, -5.5, 2.2, 5.8, 16, '#fff3b0', 0.20),
+        makePreBeam(2.6, 7.2, -0.8, 0.8, 2.2, 14, '#fef3c7', 0.10),
+        makePreBeam(-2.6, 7.2, -0.5, 0.7, 2.0, 14, '#991b1b', 0.08)
+      );
+
+      // Mar de cristal celestial con destellos dorados en el piso central
+      const crystalFloorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: preTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = vUv - 0.5;
+            float dist = length(p) * 2.0;
+            float fade = 1.0 - smoothstep(0.2, 1.0, dist);
+            float wave = 0.5 + 0.5 * sin(dist * 18.0 - uTime * 1.4);
+            vec3 col = mix(vec3(0.65, 0.85, 1.0), vec3(1.0, 0.92, 0.65), wave);
+            gl_FragColor = vec4(col, fade * (0.08 + 0.08 * wave));
+          }
+        `
+      });
+      const crystalDisc = new THREE.Mesh(new THREE.CircleGeometry(7.2, 48), crystalFloorMat);
+      crystalDisc.rotation.x = -Math.PI / 2;
+      crystalDisc.position.set(0, 0.04, -0.5);
+      root.add(crystalDisc);
+
+      // Halo de gloria detrás del Trono del Padre Celestial
+      const throneHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(2.35, 0.06, 12, 64),
+        new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.68 })
+      );
+      throneHalo.position.set(0, 2.75, -6.1);
+      const throneHaloInner = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.04, 10, 48),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45 })
+      );
+      throneHaloInner.position.set(0, 2.75, -6.05);
+      root.add(throneHalo, throneHaloInner);
+
+      // Anillos celestiales de gloria girando en lo alto sobre el Concilio
+      const skyRings = [];
+      [
+        { r: 5.5, y: 9.8, col: '#fef08a', op: 0.35, tilt: 0.14 },
+        { r: 8.2, y: 10.6, col: '#bae6fd', op: 0.25, tilt: -0.12 }
+      ].forEach((cfg) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(cfg.r, 0.05, 10, 64),
+          new THREE.MeshBasicMaterial({ color: cfg.col, transparent: true, opacity: cfg.op })
+        );
+        ring.rotation.x = Math.PI / 2 + cfg.tilt;
+        ring.position.set(0, cfg.y, -2.5);
+        root.add(ring);
+        skyRings.push(ring);
+      });
+
+      // Visión del Plan de Salvación: Orbe luminoso de la Tierra futura en el centro del Concilio
+      const planOrbGroup = new THREE.Group();
+      planOrbGroup.position.set(0, 1.55, -2.0);
+      const orbPedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.42, 0.9, 16),
+        new THREE.MeshStandardMaterial({ color: '#f8fafc', emissive: '#fef08a', emissiveIntensity: 0.15, roughness: 0.25 })
+      );
+      orbPedestal.position.y = -1.1;
+      const planEarth = new THREE.Mesh(
+        new THREE.SphereGeometry(0.52, 28, 28),
+        new THREE.MeshStandardMaterial({
+          map: getEarthTexture(),
+          emissive: '#38bdf8',
+          emissiveIntensity: 0.22,
+          roughness: 0.35
+        })
+      );
+      const planRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.76, 0.025, 8, 48),
+        new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.72 })
+      );
+      planRing.rotation.x = Math.PI / 2.4;
+      const planLight = new THREE.PointLight('#bae6fd', 1.4, 8, 2);
+      planOrbGroup.add(orbPedestal, planEarth, planRing, planLight);
+      root.add(planOrbGroup);
+
+      // Partículas luminosas ("estrellas del alba", Job 38:7)
+      const starCount = 380;
+      const starPos = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 2.5 + ((i * 7.13) % 14.5);
+        starPos[i * 3] = Math.cos(a) * rad;
+        starPos[i * 3 + 1] = 0.8 + ((i * 3.77) % 10.0);
+        starPos[i * 3 + 2] = Math.sin(a) * rad - 2.0;
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      const morningStars = new THREE.Points(
+        starGeo,
+        new THREE.PointsMaterial({
+          color: '#fef3c7',
+          size: 0.11,
+          transparent: true,
+          opacity: 0.8,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      root.add(morningStars);
 
       const father = createRealisticCharacter({
         archetype: 'father',
@@ -398,7 +560,7 @@ export function buildInteriorScene(stationId) {
         hairColor: '#4a3525',
         sashColor: '#ffd97d',
         emissive: '#ffd97d',
-        emissiveIntensity: 0.20,
+        emissiveIntensity: 0.22,
         scale: 1.18,
         hasBeard: true,
         hasLongHair: true,
@@ -427,7 +589,7 @@ export function buildInteriorScene(stationId) {
       lucifer.head.rotation.x = -0.14;
       root.add(lucifer.group);
 
-      // Multitud de espíritus escuchando y regocijándose (con tonos naturales de piel, cabello y género diferenciado)
+      // Multitud de espíritus escuchando y regocijándose
       const spiritSkins = ['#f1c29b', '#e5b38c', '#d49a6a', '#eab696'];
       const spiritHairs = ['#4a3525', '#2c1e16', '#6b4c35', '#8d6e4c', '#c9a66b'];
       const spirits = [];
@@ -460,6 +622,19 @@ export function buildInteriorScene(stationId) {
       }
 
       animatables.push((t) => {
+        preTime.value = t;
+
+        // Orbe del Plan y anillos celestiales
+        planEarth.rotation.y = t * 0.28;
+        planEarth.position.y = Math.sin(t * 1.4) * 0.06;
+        planRing.rotation.z = t * 0.45;
+        throneHalo.rotation.z = t * 0.18;
+        throneHaloInner.rotation.z = -t * 0.25;
+        skyRings.forEach((sr, i) => {
+          sr.rotation.z = t * (i === 0 ? 0.12 : -0.09);
+        });
+        morningStars.rotation.y = t * 0.03;
+
         father.rightArm.shoulder.rotation.x = -0.85 + Math.sin(t * 1.1) * 0.12;
         father.rightArm.elbow.rotation.x = -0.45;
         jehovah.rightArm.shoulder.rotation.x = -0.65 + Math.sin(t * 1.5) * 0.14;

@@ -278,8 +278,8 @@ export class PlanScene {
     });
 
     if (st.id === 'premortal') {
-      // Rotonda celestial con columnata, trono dorado y corona de luz
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.82, 0.45, 24), marbleMat);
+      // Rotonda celestial con columnata, trono dorado, orbe del Plan y espíritus
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.74, r * 0.84, 0.45, 24), marbleMat);
       base.position.y = -0.9;
       group.add(base);
       for (let i = 0; i < 8; i++) {
@@ -291,14 +291,28 @@ export class PlanScene {
       const canopy = new THREE.Mesh(new THREE.TorusGeometry(r * 0.58, 0.12, 10, 32), goldMat);
       canopy.rotation.x = Math.PI / 2;
       canopy.position.y = 1.15;
-      const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.75), goldMat);
-      throneSeat.position.set(0, -0.1, -0.2);
+      const throneSeat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.15, 0.7), goldMat);
+      throneSeat.position.set(0, -0.1, -0.65);
+      const miniPlanOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 16),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.25 })
+      );
+      miniPlanOrb.position.set(0, -0.05, 0.35);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI + Math.PI * 0.08;
+        const sp = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.06, 0.18, 4, 6),
+          new THREE.MeshStandardMaterial({ color: '#fffbeb', emissive: '#fef08a', emissiveIntensity: 0.35 })
+        );
+        sp.position.set(Math.cos(a) * 1.15, -0.48, Math.sin(a) * 1.15);
+        group.add(sp);
+      }
       const halo = new THREE.Mesh(
         new THREE.TorusGeometry(r * 0.92, 0.06, 12, 48),
         new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.75 })
       );
       halo.rotation.x = Math.PI / 2.6;
-      group.add(canopy, throneSeat, halo);
+      group.add(canopy, throneSeat, miniPlanOrb, halo);
       group.userData.animRing = halo;
     } else if (st.id === 'rebellion') {
       // Espiral oscura quebrada con fragmentos carmesí en órbita
