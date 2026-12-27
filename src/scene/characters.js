@@ -1381,33 +1381,33 @@ export function createEdenHuman({
   lowerLip.position.set(0, -0.062, 0.101);
   head.add(upperLip, lowerLip);
 
-  // Casquete principal de cabello ajustado al cráneo sin huecos
+  // Casquete principal de cabello: deja despejada toda la frente, cejas y rostro (thetaLength 0.42π + inclinación -0.36)
   const hairCrown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.124, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.64),
+    new THREE.SphereGeometry(0.122, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.42),
     hairMat
   );
-  hairCrown.scale.set(isFemale ? 0.95 : 0.99, 1.07, 1.07);
-  hairCrown.position.set(0, 0.024, -0.006);
-  hairCrown.rotation.x = -0.14;
+  hairCrown.scale.set(isFemale ? 0.96 : 0.99, 1.05, 1.04);
+  hairCrown.position.set(0, 0.020, -0.010);
+  hairCrown.rotation.x = -0.36;
   head.add(hairCrown);
 
   if (isFemale) {
-    // Eva: flequillo partido al centro enmarcando el rostro suavemente
+    // Eva: mechones laterales suaves enmarcando las sienes y hombros sin tapar el rostro
     [-1, 1].forEach((side) => {
       const bangCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.012, 0.122, 0.075),
-        new THREE.Vector3(side * 0.068, 0.088, 0.088),
-        new THREE.Vector3(side * 0.106, 0.005, 0.048),
-        new THREE.Vector3(side * 0.118, -0.145, 0.036),
-        new THREE.Vector3(side * 0.125, -0.295, 0.062)
+        new THREE.Vector3(side * 0.028, 0.126, 0.058),
+        new THREE.Vector3(side * 0.088, 0.082, 0.056),
+        new THREE.Vector3(side * 0.114, 0.000, 0.018),
+        new THREE.Vector3(side * 0.122, -0.145, 0.014),
+        new THREE.Vector3(side * 0.128, -0.295, 0.036)
       ]);
-      const bangGeo = new THREE.TubeGeometry(bangCurve, 18, 0.028, 10, false);
+      const bangGeo = new THREE.TubeGeometry(bangCurve, 18, 0.022, 10, false);
       const bPos = bangGeo.attributes.position;
       for (let i = 0; i < bPos.count; i++) {
         const y = bPos.getY(i);
         if (y < -0.12) {
           const taper = THREE.MathUtils.clamp(1.0 - (-y - 0.12) * 1.4, 0.45, 1.0);
-          const center = bangCurve.getPointAt(THREE.MathUtils.clamp((0.122 - y) / 0.42, 0, 1));
+          const center = bangCurve.getPointAt(THREE.MathUtils.clamp((0.126 - y) / 0.43, 0, 1));
           bPos.setX(i, center.x + (bPos.getX(i) - center.x) * taper);
           bPos.setZ(i, center.z + (bPos.getZ(i) - center.z) * taper);
         }
@@ -1416,24 +1416,24 @@ export function createEdenHuman({
       head.add(new THREE.Mesh(bangGeo, hairMat));
     });
 
-    // Manto de cabello largo cohesivo y ondulado cayendo por la espalda (sin tubos separados)
+    // Manto de cabello largo cohesivo y ondulado cayendo por la espalda (detrás de las orejas, -Z)
     const hairBackPts = [
       new THREE.Vector2(0.085, -0.44),
       new THREE.Vector2(0.138, -0.32),
       new THREE.Vector2(0.150, -0.16),
       new THREE.Vector2(0.132, -0.02),
-      new THREE.Vector2(0.116, 0.08),
+      new THREE.Vector2(0.118, 0.08),
       new THREE.Vector2(0.055, 0.13)
     ];
-    const hairBackGeo = new THREE.LatheGeometry(hairBackPts, 26, Math.PI * 0.55, Math.PI * 0.90);
+    const hairBackGeo = new THREE.LatheGeometry(hairBackPts, 26, Math.PI * 0.58, Math.PI * 0.84);
     const hbPos = hairBackGeo.attributes.position;
     for (let i = 0; i < hbPos.count; i++) {
       const x = hbPos.getX(i);
       const y = hbPos.getY(i);
       const z = hbPos.getZ(i);
       const wave = Math.sin(y * 18.0 + x * 12.0) * 0.008;
-      hbPos.setX(i, x * 1.05);
-      hbPos.setZ(i, z * 0.92 - 0.022 + wave);
+      hbPos.setX(i, x * 1.04);
+      hbPos.setZ(i, z * 0.92 - 0.024 + wave);
     }
     hairBackGeo.computeVertexNormals();
     const hairBack = new THREE.Mesh(hairBackGeo, hairMat);
@@ -1441,16 +1441,16 @@ export function createEdenHuman({
 
     // Guirnalda floral delicada ajustada sobre la corona del cabello de Eva
     const wreathMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.72 });
-    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.114, 0.0085, 8, 30), wreathMat);
-    wreath.rotation.x = Math.PI / 2 - 0.16;
-    wreath.position.set(0, 0.104, -0.004);
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.008, 8, 30), wreathMat);
+    wreath.rotation.x = Math.PI / 2 - 0.24;
+    wreath.position.set(0, 0.106, -0.008);
     head.add(wreath);
 
     const blossomColors = ['#fef08a', '#fbcfe8', '#ffffff', '#fde68a'];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const flower = new THREE.Mesh(
-        new THREE.SphereGeometry(0.012, 8, 8),
+        new THREE.SphereGeometry(0.011, 8, 8),
         new THREE.MeshStandardMaterial({
           color: blossomColors[i % blossomColors.length],
           emissive: blossomColors[i % blossomColors.length],
@@ -1459,53 +1459,53 @@ export function createEdenHuman({
         })
       );
       flower.scale.set(1.1, 0.65, 1.1);
-      flower.position.set(Math.cos(a) * 0.115, 0.105 + Math.sin(a) * 0.018, Math.sin(a) * 0.115);
+      flower.position.set(Math.cos(a) * 0.114, 0.106 + Math.sin(a) * 0.022, Math.sin(a) * 0.114 - 0.008);
       head.add(flower);
     }
   } else {
-    // Adán: cabello corto ondulado cohesivo (nuca + sienes + onda frontal natural)
-    const adamBackGeo = new THREE.SphereGeometry(0.125, 24, 18, Math.PI * 1.05, Math.PI * 0.90, Math.PI * 0.32, Math.PI * 0.56);
-    adamBackGeo.scale(0.98, 1.05, 1.06);
+    // Adán: cabello corto ondulado cohesivo en la nuca (-Z) y onda alta sobre la frente
+    const adamBackGeo = new THREE.SphereGeometry(0.123, 24, 18, Math.PI * 1.08, Math.PI * 0.84, Math.PI * 0.28, Math.PI * 0.56);
+    adamBackGeo.scale(0.98, 1.04, 1.05);
     const adamBack = new THREE.Mesh(adamBackGeo, hairMat);
-    adamBack.position.set(0, 0.006, -0.012);
+    adamBack.position.set(0, 0.008, -0.014);
     head.add(adamBack);
 
-    // Onda frontal sutil en la línea del cabello de Adán
+    // Onda frontal alta en la línea del cabello de Adán (bien por encima de la frente y cejas)
     const frontWave = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.088, 0.068, 0.072),
-      new THREE.Vector3(-0.025, 0.098, 0.098),
-      new THREE.Vector3(0.045, 0.094, 0.094),
-      new THREE.Vector3(0.092, 0.064, 0.068)
+      new THREE.Vector3(-0.088, 0.088, 0.052),
+      new THREE.Vector3(-0.025, 0.114, 0.074),
+      new THREE.Vector3(0.045, 0.110, 0.072),
+      new THREE.Vector3(0.090, 0.084, 0.048)
     ]);
-    head.add(new THREE.Mesh(new THREE.TubeGeometry(frontWave, 14, 0.022, 8, false), hairMat));
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(frontWave, 14, 0.018, 8, false), hairMat));
 
-    // Patillas y barba corta perfilada siguiendo la mandíbula (dejando labios visibles y limpios)
+    // Patillas y barba corta perfilada siguiendo la mandíbula (dejando mejillas y labios despejados)
     const jawBeardCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.098, 0.012, 0.022),
-      new THREE.Vector3(-0.076, -0.062, 0.056),
-      new THREE.Vector3(-0.034, -0.104, 0.080),
-      new THREE.Vector3(0.0, -0.112, 0.086),
-      new THREE.Vector3(0.034, -0.104, 0.080),
-      new THREE.Vector3(0.076, -0.062, 0.056),
-      new THREE.Vector3(0.098, 0.012, 0.022)
+      new THREE.Vector3(-0.096, 0.010, 0.016),
+      new THREE.Vector3(-0.074, -0.064, 0.052),
+      new THREE.Vector3(-0.034, -0.106, 0.076),
+      new THREE.Vector3(0.0, -0.114, 0.082),
+      new THREE.Vector3(0.034, -0.106, 0.076),
+      new THREE.Vector3(0.074, -0.064, 0.052),
+      new THREE.Vector3(0.096, 0.010, 0.016)
     ]);
-    const jawBeard = new THREE.Mesh(new THREE.TubeGeometry(jawBeardCurve, 22, 0.024, 10, false), hairMat);
+    const jawBeard = new THREE.Mesh(new THREE.TubeGeometry(jawBeardCurve, 22, 0.018, 10, false), hairMat);
     head.add(jawBeard);
 
     // Mentón de la barba suave y bien integrado
-    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), hairMat);
-    chinBeard.scale.set(1.15, 0.85, 0.78);
-    chinBeard.position.set(0, -0.098, 0.076);
+    const chinBeard = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), hairMat);
+    chinBeard.scale.set(1.12, 0.78, 0.72);
+    chinBeard.position.set(0, -0.102, 0.074);
     head.add(chinBeard);
 
     // Bigote fino arqueado claramente encima del labio superior
     const stacheCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.032, -0.050, 0.096),
-      new THREE.Vector3(-0.012, -0.040, 0.108),
-      new THREE.Vector3(0.012, -0.040, 0.108),
-      new THREE.Vector3(0.032, -0.050, 0.096)
+      new THREE.Vector3(-0.028, -0.048, 0.096),
+      new THREE.Vector3(-0.011, -0.039, 0.108),
+      new THREE.Vector3(0.011, -0.039, 0.108),
+      new THREE.Vector3(0.028, -0.048, 0.096)
     ]);
-    const mustache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 12, 0.0075, 7, false), hairMat);
+    const mustache = new THREE.Mesh(new THREE.TubeGeometry(stacheCurve, 12, 0.0065, 7, false), hairMat);
     head.add(mustache);
   }
 
