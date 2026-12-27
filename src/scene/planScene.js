@@ -545,23 +545,36 @@ export class PlanScene {
       group.add(hill, miniTomb, miniTombGlow, vBar, hBar, ring, innerRing);
       group.userData.animRing = ring;
     } else if (st.id === 'spirit-paradise') {
-      // Jardín paradisíaco con pabellón blanco y árboles
+      // Jardín paradisíaco con pabellón blanco, fuente cristalina, árboles y espíritus en paz
       const island = new THREE.Mesh(
-        new THREE.CylinderGeometry(r * 0.72, r * 0.52, 0.45, 20),
+        new THREE.CylinderGeometry(r * 0.74, r * 0.54, 0.45, 24),
         new THREE.MeshStandardMaterial({ color: '#52b788', roughness: 0.75 })
       );
       island.position.y = -0.55;
-      const gazebo = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.7, 0.15, 16), marbleMat);
-      gazebo.position.y = 0.75;
-      group.add(island, gazebo);
+      const gazebo = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.14, 16), marbleMat);
+      gazebo.position.set(0, 0.75, -0.35);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.62, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        goldMat
+      );
+      dome.position.set(0, 0.82, -0.35);
+      const miniFountain = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.14, 16), marbleMat);
+      miniFountain.position.set(0, -0.26, 0.65);
+      const miniWater = new THREE.Mesh(
+        new THREE.CircleGeometry(0.32, 16),
+        new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45 })
+      );
+      miniWater.rotation.x = -Math.PI / 2;
+      miniWater.position.set(0, -0.18, 0.65);
+      group.add(island, gazebo, dome, miniFountain, miniWater);
       [-0.45, 0.45].forEach((px) => {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.1, 8), marbleMat);
-        col.position.set(px, 0.15, 0);
+        col.position.set(px, 0.15, -0.35);
         const treeTop = new THREE.Mesh(
-          new THREE.ConeGeometry(0.32, 0.95, 8),
+          new THREE.DodecahedronGeometry(0.34, 0),
           new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.8 })
         );
-        treeTop.position.set(px * 2.2, 0.25, 0.4);
+        treeTop.position.set(px * 2.3, 0.15, 0.35);
         group.add(col, treeTop);
       });
     } else if (st.id === 'spirit-prison') {

@@ -3032,9 +3032,56 @@ export function buildInteriorScene(stationId) {
 
     case 'spirit-paradise': {
       // Paraíso Espiritual:
-      // Vista 0 (por defecto): Jardín vivo con fuente, árboles orgánicos, flores, bancos y varios espíritus felices conversando.
+      // Vista 0 (por defecto): Jardín vivo con fuente GLSL, árboles orgánicos con viento, flores, bancos tallados, mariposas y espíritus felices.
       // Vista 1 (al dar clic en un personaje): Escenario tipo Vida Preterrenal con Dios (izq) + Visión de la vida terrenal (der) + Letrero "Paraíso Espiritual" para volver.
       loadStageGLB('models/stage_spirit-paradise.glb', root);
+
+      const paradiseTime = { value: 0 };
+
+      // Helper para haces de luz volumétricos Fresnel suaves
+      const makeParadiseBeam = (x, y, z, rTop, rBot, h, colorHex, maxAlpha = 0.14) => {
+        const mat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: paradiseTime,
+            uColor: { value: new THREE.Color(colorHex) },
+            uAlpha: { value: maxAlpha }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform vec3 uColor;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            varying vec3 vNormalW;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float edge = pow(abs(dot(normalize(vNormalW), V)), 1.75);
+              float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.3, vUv.y);
+              float shimmer = 0.85 + 0.15 * sin(vUv.x * 12.0 + uTime * 0.7);
+              gl_FragColor = vec4(uColor, edge * vFade * shimmer * uAlpha);
+            }
+          `
+        });
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 22, 1, true), mat);
+        mesh.position.set(x, y, z);
+        return mesh;
+      };
 
       // Helper para sincronizar clic 3D con los botones y la descripción de la barra inferior
       const activateSubStep = (idx) => {
@@ -3073,70 +3120,190 @@ export function buildInteriorScene(stationId) {
       const gardenGroup = new THREE.Group();
       root.add(gardenGroup);
 
-      // Fuente cristalina central
-      const fountainPool = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.3, 2.5, 0.28, 32),
-        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#cbd5e1'), roughness: 0.22 })
-      );
-      fountainPool.position.set(0, 0.14, -1.2);
-      const fountainWater = new THREE.Mesh(
-        new THREE.CircleGeometry(2.15, 32),
-        new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#0284c7', emissiveIntensity: 0.3, roughness: 0.08 })
-      );
-      fountainWater.rotation.x = -Math.PI / 2;
-      fountainWater.position.set(0, 0.29, -1.2);
-      const fountainPillar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.38, 1.35, 16),
-        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.2 })
-      );
-      fountainPillar.position.set(0, 0.72, -1.2);
-      const fountainBasin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.95, 0.4, 0.22, 24),
-        new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.2 })
-      );
-      fountainBasin.position.set(0, 1.35, -1.2);
-      gardenGroup.add(fountainPool, fountainWater, fountainPillar, fountainBasin);
+      // Fuente cristalina central con borde moldurado, agua GLSL concéntrica y chorros de agua
+      const pMarbleMat = new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#cbd5e1'), roughness: 0.22 });
+      const fountainPool = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 0.30, 32), pMarbleMat);
+      fountainPool.position.set(0, 0.15, -1.2);
+      fountainPool.receiveShadow = true;
+      const fountainRim = new THREE.Mesh(new THREE.TorusGeometry(2.34, 0.085, 10, 36), pMarbleMat);
+      fountainRim.rotation.x = Math.PI / 2;
+      fountainRim.position.set(0, 0.30, -1.2);
 
-      // Árboles orgánicos alrededor del jardín
+      const fountainWaterMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uTime: paradiseTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            float r = length((vUv - 0.5) * 2.0);
+            float ripple = 0.5 + 0.5 * sin(r * 22.0 - uTime * 3.2);
+            vec3 deep = vec3(0.02, 0.45, 0.75);
+            vec3 light = vec3(0.55, 0.90, 1.0);
+            vec3 col = mix(deep, light, ripple * 0.65 + 0.25);
+            float foam = smoothstep(0.86, 0.98, ripple) * 0.35;
+            gl_FragColor = vec4(col + foam, 0.88);
+          }
+        `
+      });
+      const fountainWater = new THREE.Mesh(new THREE.CircleGeometry(2.22, 36), fountainWaterMat);
+      fountainWater.rotation.x = -Math.PI / 2;
+      fountainWater.position.set(0, 0.30, -1.2);
+
+      const fountainPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.40, 1.4, 16), pMarbleMat);
+      fountainPillar.position.set(0, 0.74, -1.2);
+      fountainPillar.castShadow = true;
+      const fountainBasin = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.42, 0.24, 24), pMarbleMat);
+      fountainBasin.position.set(0, 1.42, -1.2);
+      const fountainTopWater = new THREE.Mesh(new THREE.CircleGeometry(0.88, 24), fountainWaterMat);
+      fountainTopWater.rotation.x = -Math.PI / 2;
+      fountainTopWater.position.set(0, 1.55, -1.2);
+      const fountainFinial = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), pMarbleMat);
+      fountainFinial.position.set(0, 1.78, -1.2);
+
+      // Partículas de agua cayendo desde la copa superior hacia la pila
+      const dropCount = 90;
+      const dropPos = new Float32Array(dropCount * 3);
+      const dropMeta = [];
+      for (let i = 0; i < dropCount; i++) {
+        const a = (i / dropCount) * Math.PI * 2 + (i % 5) * 0.1;
+        dropMeta.push({ a, offset: (i % 15) / 15 });
+        dropPos[i * 3] = Math.cos(a) * 0.92;
+        dropPos[i * 3 + 1] = 1.4;
+        dropPos[i * 3 + 2] = -1.2 + Math.sin(a) * 0.92;
+      }
+      const dropGeo = new THREE.BufferGeometry();
+      dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+      const fountainDrops = new THREE.Points(
+        dropGeo,
+        new THREE.PointsMaterial({ color: '#e0f2fe', size: 0.07, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+
+      gardenGroup.add(
+        fountainPool,
+        fountainRim,
+        fountainWater,
+        fountainPillar,
+        fountainBasin,
+        fountainTopWater,
+        fountainFinial,
+        fountainDrops,
+        makeParadiseBeam(0, 5.2, -1.2, 1.1, 2.8, 10, '#d1fae5', 0.12)
+      );
+
+      // Árboles orgánicos alrededor del jardín con viento suave
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.3;
         const rad = 9.5 + (i % 2) * 2.2;
         const tree = createOrganicTree({
           foliageColor: i % 2 === 0 ? '#52b788' : '#74c69d',
           fruitColor: i % 3 === 0 ? '#fff3b0' : null,
-          scale: 1.05 + (i % 2) * 0.2
+          scale: 1.05 + (i % 2) * 0.2,
+          timeUniform: paradiseTime
         });
         tree.position.set(Math.cos(a) * rad, 0, Math.sin(a) * rad);
         gardenGroup.add(tree);
       }
 
-      // Bancos de mármol y flores del jardín
+      // Bancos de mármol esculpidos (patas, asiento y respaldo)
       [-5.2, 5.2].forEach((bx) => {
-        const bench = new THREE.Mesh(
-          new THREE.BoxGeometry(2.0, 0.42, 0.65),
-          new THREE.MeshStandardMaterial({ map: getMarbleTexture('#f8fafc', '#e2e8f0'), roughness: 0.25 })
-        );
-        bench.position.set(bx, 0.21, 3.2);
-        bench.rotation.y = bx < 0 ? 0.4 : -0.4;
-        bench.castShadow = true;
-        gardenGroup.add(bench);
+        const benchGroup = new THREE.Group();
+        benchGroup.position.set(bx, 0, 3.2);
+        benchGroup.rotation.y = bx < 0 ? 0.45 : -0.45;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.11, 0.68), pMarbleMat);
+        seat.position.y = 0.42;
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.42, 0.09), pMarbleMat);
+        back.position.set(0, 0.66, -0.28);
+        back.rotation.x = -0.1;
+        back.castShadow = true;
+        [-0.75, 0.75].forEach((lx) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.56), pMarbleMat);
+          leg.position.set(lx, 0.19, 0);
+          leg.castShadow = true;
+          benchGroup.add(leg);
+        });
+        benchGroup.add(seat, back);
+        gardenGroup.add(benchGroup);
       });
 
+      // Flores detalladas de 5 pétalos y centro luminoso
       const paradiseFlowers = ['#fff3b0', '#fde4cf', '#a7f3d0', '#fbcfe8'];
-      for (let i = 0; i < 24; i++) {
-        const fl = new THREE.Mesh(
-          new THREE.SphereGeometry(0.11, 8, 8),
-          new THREE.MeshStandardMaterial({
-            color: paradiseFlowers[i % paradiseFlowers.length],
-            emissive: paradiseFlowers[i % paradiseFlowers.length],
-            emissiveIntensity: 0.25
-          })
-        );
-        const fa = (i / 24) * Math.PI * 2;
+      const pStemMat = new THREE.MeshStandardMaterial({ color: '#2d6a4f', roughness: 0.75 });
+      const pCenterMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.25 });
+      const pPetalMats = paradiseFlowers.map(
+        (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, side: THREE.DoubleSide })
+      );
+      for (let i = 0; i < 28; i++) {
+        const fa = (i / 28) * Math.PI * 2;
         const fr = 4.2 + (i % 4) * 1.9;
-        fl.position.set(Math.cos(fa) * fr, 0.1, Math.sin(fa) * fr);
-        gardenGroup.add(fl);
+        const fg = new THREE.Group();
+        fg.position.set(Math.cos(fa) * fr, 0, Math.sin(fa) * fr);
+        const h = 0.24 + (i % 3) * 0.06;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, h, 5), pStemMat);
+        stem.position.y = h * 0.5;
+        const head = new THREE.Group();
+        head.position.y = h;
+        head.add(new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), pCenterMat));
+        const pm = pPetalMats[i % pPetalMats.length];
+        for (let p = 0; p < 5; p++) {
+          const ang = (p / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.SphereGeometry(0.044, 6, 6), pm);
+          petal.scale.set(1.2, 0.35, 0.8);
+          petal.position.set(Math.cos(ang) * 0.058, 0, Math.sin(ang) * 0.058);
+          petal.rotation.y = -ang;
+          head.add(petal);
+        }
+        fg.add(stem, head);
+        gardenGroup.add(fg);
       }
+
+      // Mariposas blancas/doradas y luciérnagas de paz en el jardín
+      const pButterflies = [];
+      for (let i = 0; i < 5; i++) {
+        const bf = new THREE.Group();
+        const bm = new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? '#fef3c7' : '#a7f3d0',
+          emissive: '#fde68a',
+          emissiveIntensity: 0.35,
+          side: THREE.DoubleSide
+        });
+        const wL = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), bm);
+        wL.rotation.x = -Math.PI / 2;
+        wL.position.x = -0.03;
+        const wR = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), bm);
+        wR.rotation.x = -Math.PI / 2;
+        wR.position.x = 0.03;
+        bf.add(wL, wR);
+        bf.userData = { wL, wR, ang: (i / 5) * Math.PI * 2, rad: 3.1 + (i % 3) * 0.9, phase: i * 1.4 };
+        gardenGroup.add(bf);
+        pButterflies.push(bf);
+      }
+
+      const pMoteCount = 140;
+      const pMotePos = new Float32Array(pMoteCount * 3);
+      for (let i = 0; i < pMoteCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.5 + ((i * 2.9) % 10.5);
+        pMotePos[i * 3] = Math.cos(a) * rad;
+        pMotePos[i * 3 + 1] = 0.6 + ((i * 1.7) % 4.5);
+        pMotePos[i * 3 + 2] = Math.sin(a) * rad;
+      }
+      const pMoteGeo = new THREE.BufferGeometry();
+      pMoteGeo.setAttribute('position', new THREE.BufferAttribute(pMotePos, 3));
+      const pMotes = new THREE.Points(
+        pMoteGeo,
+        new THREE.PointsMaterial({ color: '#d1fae5', size: 0.09, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      gardenGroup.add(pMotes);
 
       // Grupos de personas felices conversando unas con otras (clicables para ir a la vista con Dios)
       const gardenTalkers = [];
@@ -3189,7 +3356,6 @@ export function buildInteriorScene(stationId) {
       presenceGroup.visible = false;
       root.add(presenceGroup);
 
-      // Lado izquierdo: Santuario celestial tipo Vida Preterrenal con Dios en el trono y el personaje conversando
       const premortalHall = new THREE.Group();
       premortalHall.position.set(-4.5, 0.02, -0.5);
       loadStageGLB('models/stage_premortal.glb', premortalHall, (clone) => {
@@ -3228,7 +3394,7 @@ export function buildInteriorScene(stationId) {
       presenceGroup.add(
         godFig.group,
         soulWithGod.group,
-        createLightShaft(-4.5, 4.5, -2.42, 1.2, 3.0, 9, '#fff3b0', 0.14)
+        makeParadiseBeam(-4.5, 4.5, -2.42, 1.1, 2.8, 9, '#fff3b0', 0.18)
       );
 
       // Lado derecho: Personaje viendo su vida pasada en la vida terrenal (Diorama vivo en marco dorado)
@@ -3251,7 +3417,6 @@ export function buildInteriorScene(stationId) {
       soulReview.head.rotation.x = -0.15;
       lifeReviewGroup.add(soulReview.group);
 
-      // Espejo / Portal dorado de recuerdos terrenales
       const frameRing = new THREE.Mesh(
         new THREE.TorusGeometry(2.05, 0.09, 14, 48),
         new THREE.MeshStandardMaterial({ color: '#ffd97d', emissive: '#ffb703', emissiveIntensity: 0.25, metalness: 0.8, roughness: 0.25 })
@@ -3259,12 +3424,32 @@ export function buildInteriorScene(stationId) {
       frameRing.position.set(0.8, 2.25, -0.6);
       const memoryBackdrop = new THREE.Mesh(
         new THREE.CircleGeometry(1.98, 40),
-        new THREE.MeshStandardMaterial({ color: '#0f2942', emissive: '#1e3a5f', emissiveIntensity: 0.35, side: THREE.DoubleSide })
+        new THREE.ShaderMaterial({
+          side: THREE.DoubleSide,
+          uniforms: { uTime: paradiseTime },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            varying vec2 vUv;
+            void main() {
+              float r = length((vUv - 0.5) * 2.0);
+              float wave = 0.5 + 0.5 * sin(r * 10.0 - uTime * 1.4);
+              vec3 c1 = vec3(0.06, 0.16, 0.28);
+              vec3 c2 = vec3(0.16, 0.34, 0.45);
+              gl_FragColor = vec4(mix(c1, c2, wave * (1.0 - r * 0.5)), 1.0);
+            }
+          `
+        })
       );
       memoryBackdrop.position.set(0.8, 2.25, -0.64);
       lifeReviewGroup.add(frameRing, memoryBackdrop);
 
-      // Diorama rotativo de distintos recuerdos de su vida pasada dentro del portal
       const memGround = new THREE.Mesh(
         new THREE.CylinderGeometry(1.45, 1.5, 0.16, 28),
         new THREE.MeshStandardMaterial({ color: '#40916c', roughness: 0.85 })
@@ -3272,11 +3457,10 @@ export function buildInteriorScene(stationId) {
       memGround.position.set(0.8, 1.35, -0.45);
       lifeReviewGroup.add(memGround);
 
-      // Escena de recuerdo 1: Hogar, árbol y familia
       const memScene1 = new THREE.Group();
       const memHouse = createHouse({ ornate: false, scale: 0.38 });
       memHouse.position.set(1.25, 1.43, -0.65);
-      const memTree = createDetailedTree({ foliageColor: '#2d6a4f', scale: 0.35 });
+      const memTree = createOrganicTree({ foliageColor: '#2d6a4f', scale: 0.35, timeUniform: paradiseTime });
       memTree.position.set(0.15, 1.43, -0.7);
       const memPath = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.04, 1.1),
@@ -3289,9 +3473,8 @@ export function buildInteriorScene(stationId) {
       memFamily.group.position.set(0.95, 1.43, -0.05);
       memScene1.add(memHouse, memTree, memPath, memSelf.group, memFamily.group);
 
-      // Escena de recuerdo 2: Oración y servicio al prójimo
       const memScene2 = new THREE.Group();
-      const memTree2 = createDetailedTree({ foliageColor: '#52b788', scale: 0.32 });
+      const memTree2 = createOrganicTree({ foliageColor: '#52b788', scale: 0.32, timeUniform: paradiseTime });
       memTree2.position.set(1.3, 1.43, -0.7);
       const memPray = createRealisticCharacter({ archetype: 'male', robeColor: '#cbd5e1', scale: 0.33 });
       poseKneelPray(memPray);
@@ -3305,7 +3488,6 @@ export function buildInteriorScene(stationId) {
       memHelp2.group.lookAt(1.0, 1.43, -0.1);
       memScene2.add(memTree2, memPray.group, memHelp1.group, memHelp2.group);
 
-      // Escena de recuerdo 3: Convenios y Templo
       const memScene3 = new THREE.Group();
       const memTemple = createHouse({ ornate: true, scale: 0.42 });
       memTemple.position.set(0.8, 1.43, -0.7);
@@ -3325,7 +3507,6 @@ export function buildInteriorScene(stationId) {
 
       lifeReviewGroup.add(memScene1, memScene2, memScene3);
 
-      // Letreros 3D interactivos: 2 opciones ("Frente a Dios" y "Visión de la Vida Terrenal") + "← Paraíso Espiritual"
       const optGodSign = makeSignMesh('1. FRENTE A DIOS', '#14284b', 2.7);
       optGodSign.position.set(-4.5, 4.3, 1.2);
       interactiveObjects.push({ mesh: optGodSign, action: () => activateSubStep(1) });
@@ -3367,15 +3548,41 @@ export function buildInteriorScene(stationId) {
       };
 
       animatables.push((t) => {
+        paradiseTime.value = t;
+
+        // Gotas de agua cayendo en arco desde la copa superior de la fuente
+        const dArr = fountainDrops.geometry.attributes.position.array;
+        for (let i = 0; i < dropCount; i++) {
+          const { a, offset } = dropMeta[i];
+          const p = (t * 0.85 + offset) % 1.0;
+          const r = 0.88 + p * 0.45;
+          dArr[i * 3] = Math.cos(a) * r;
+          dArr[i * 3 + 1] = 1.48 - p * p * 1.18;
+          dArr[i * 3 + 2] = -1.2 + Math.sin(a) * r;
+        }
+        fountainDrops.geometry.attributes.position.needsUpdate = true;
+
+        pMotes.rotation.y = t * 0.04;
+        pButterflies.forEach((bf) => {
+          const ang = bf.userData.ang + t * 0.55;
+          bf.position.set(
+            Math.cos(ang) * bf.userData.rad,
+            1.15 + Math.sin(t * 2.2 + bf.userData.phase) * 0.28,
+            -1.2 + Math.sin(ang) * bf.userData.rad
+          );
+          bf.rotation.y = -ang;
+          const flap = Math.sin(t * 16 + bf.userData.phase) * 0.8;
+          bf.userData.wL.rotation.z = flap;
+          bf.userData.wR.rotation.z = -flap;
+        });
+
         gardenTalkers.forEach((f, idx) => {
           f.rightArm.shoulder.rotation.x = -0.45 + Math.sin(t * 2.1 + idx) * 0.18;
           f.head.rotation.y = Math.sin(t * 1.4 + idx * 0.7) * 0.16;
         });
         godFig.rightArm.shoulder.rotation.x = -0.7 + Math.sin(t * 1.3) * 0.12;
         soulWithGod.head.rotation.y = Math.sin(t * 1.1) * 0.1;
-        fountainWater.rotation.z = t * 0.25;
 
-        // Alternar entre distintas escenas de recuerdo de la vida terrenal cada 3.5s
         const memIdx = Math.floor(t / 3.5) % 3;
         memScene1.visible = memIdx === 0;
         memScene2.visible = memIdx === 1;
