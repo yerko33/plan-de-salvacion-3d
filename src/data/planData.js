@@ -55,6 +55,8 @@ export const STATIONS = [
     lookAt: [-56, -11, 3],
     labelSide: 'bottom',
     radius: 2.0,
+    narration:
+      'En los cielos, Lucifer se rebeló contra el plan del Padre, queriendo destruir el albedrío del hombre y exigir la gloria para sí mismo. Una tercera parte de las huestes lo siguió y fueron expulsados, perdiendo el privilegio de obtener un cuerpo físico.',
     summary:
       'Lucifer se rebeló contra el plan del Padre Celestial, pretendiendo destruir el albedrío del hombre y exigir la gloria de Dios para sí mismo. Una tercera parte de las huestes del cielo lo siguió y fueron expulsados, perdiendo para siempre el privilegio de obtener un cuerpo físico.',
     keyPoints: [
@@ -394,6 +396,8 @@ export const STATIONS = [
     lookAt: [58, 2.5, 2],
     labelSide: 'right',
     radius: 2.3,
+    narration:
+      'El Reino Terrestre, comparado con la gloria de la luna, es heredado por personas honorables de la tierra y por quienes aceptaron el Evangelio en el mundo de los espíritus. Allí reciben la presencia y ministración de Jesucristo.',
     summary:
       'Su gloria se compara con la de la luna. Será heredado por personas honorables de la tierra que fueron cegadas por las artimañas de los hombres, por quienes rechazaron el Evangelio en la mortalidad pero lo aceptaron después en el mundo de los espíritus, y por aquellos que recibieron el testimonio de Jesús pero no fueron valientes en Su causa.',
     keyPoints: [
@@ -423,6 +427,8 @@ export const STATIONS = [
     lookAt: [54, -6.5, 3],
     labelSide: 'right',
     radius: 2.0,
+    narration:
+      'El Reino Telestial, cuya gloria se compara con la de las estrellas, es para quienes no recibieron el Evangelio ni en la tierra ni en el mundo de los espíritus. Tras ser redimidos, reciben la ministración del Espíritu Santo en una gloria superior a la mortalidad.',
     summary:
       'Su gloria se compara con la de las estrellas. Es para quienes no recibieron el Evangelio ni el testimonio de Jesús ni en la tierra ni en el mundo de los espíritus, y llevaron vidas inicuas. Tras sufrir por sus pecados y ser redimidos al fin del Milenio, heredan una gloria que aún sobrepasa el entendimiento humano, ministrada por el Espíritu Santo.',
     keyPoints: [
@@ -474,13 +480,17 @@ export const STATIONS = [
 
 export const TOUR_SEQUENCE = [
   'premortal',
+  'rebellion',
   'creation',
   'fall',
   'veil',
   'mortal',
   'atonement',
   'spirit-paradise',
+  'spirit-prison',
   'resurrection',
+  'telestial',
+  'terrestrial',
   'celestial'
 ];
 
