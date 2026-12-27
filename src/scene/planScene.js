@@ -8,6 +8,53 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { STATIONS, CAMERA_PRESETS } from '../data/planData.js';
 import { buildInteriorScene } from './interiors.js';
 
+// Encuadres calculados por etapa interior para mostrar la escena completa sin obstrucciones
+const INTERIOR_CAMERAS = {
+  premortal: { pos: [0, 6.4, 15.8], lookAt: [0, 2.2, -1.5] },
+  rebellion: { pos: [0, 3.0, 20.5], lookAt: [0, 1.4, -0.5] },
+  creation: { pos: [0, 5.4, 13.8], lookAt: [0, 3.0, -1.0] },
+  fall: { pos: [0, 6.6, 16.4], lookAt: [0, 1.6, 0.2] },
+  veil: { pos: [0, 5.2, 15.2], lookAt: [0, 2.0, -1.0] },
+  mortal: { pos: [0, 7.8, 21.0], lookAt: [0, 1.8, -0.5] },
+  atonement: { pos: [0, 7.6, 21.5], lookAt: [0, 2.0, -0.5] },
+  'spirit-paradise': { pos: [0, 6.2, 14.6], lookAt: [0, 1.8, -1.2] },
+  'spirit-prison': { pos: [0, 6.0, 15.8], lookAt: [0, 1.8, -1.0] },
+  resurrection: { pos: [0, 6.8, 17.2], lookAt: [0, 2.2, -1.2] },
+  celestial: { pos: [0, 7.2, 17.8], lookAt: [0, 2.4, -1.5] },
+  terrestrial: { pos: [0, 6.4, 16.2], lookAt: [0, 2.0, -1.2] },
+  telestial: { pos: [0, 6.2, 16.0], lookAt: [0, 2.0, -1.2] },
+  'outer-darkness': { pos: [0, 6.4, 16.6], lookAt: [0, 1.8, -1.2] }
+};
+
+// Encuadres específicos para cada sub-etapa interna (Creación, Vida Terrenal, Expiación y Paraíso Espiritual)
+const INTERIOR_SUBSTEP_CAMERAS = {
+  creation: [
+    { pos: [-2.4, 5.4, 13.4], lookAt: [0, 3.1, -1.0] },
+    { pos: [2.4, 5.2, 13.4], lookAt: [0, 3.1, -1.0] },
+    { pos: [0.0, 6.0, 13.6], lookAt: [0, 3.2, -1.0] },
+    { pos: [-2.2, 5.8, 14.0], lookAt: [0, 3.2, -1.0] },
+    { pos: [2.5, 5.0, 12.8], lookAt: [0, 3.1, -1.0] },
+    { pos: [0.0, 4.8, 12.4], lookAt: [0, 3.0, -1.0] }
+  ],
+  mortal: [
+    { pos: [-9.5, 4.2, 9.6], lookAt: [-9.5, 1.4, 0.8] },
+    { pos: [-3.2, 4.4, 8.2], lookAt: [-3.2, 1.4, -1.0] },
+    { pos: [3.4, 4.2, 9.2], lookAt: [3.4, 1.4, 0.5] },
+    { pos: [10.0, 5.8, 11.4], lookAt: [10.0, 2.5, -2.5] }
+  ],
+  atonement: [
+    { pos: [-10.5, 4.2, 9.4], lookAt: [-10.5, 1.4, 0.8] },
+    { pos: [-3.8, 4.6, 9.2], lookAt: [-3.8, 1.6, -0.5] },
+    { pos: [3.8, 5.2, 10.2], lookAt: [3.8, 2.4, -0.5] },
+    { pos: [10.5, 4.4, 9.8], lookAt: [10.5, 1.6, 0.8] }
+  ],
+  'spirit-paradise': [
+    { pos: [0, 6.2, 14.6], lookAt: [0, 1.8, -1.2] },
+    { pos: [-4.5, 4.6, 9.8], lookAt: [-4.5, 1.7, -0.5] },
+    { pos: [4.8, 4.6, 10.4], lookAt: [4.8, 1.8, -0.2] }
+  ]
+};
+
 export class PlanScene {
   constructor(container, { onSelectStation, onHoverStation, onInteriorSubSteps }) {
     this.container = container;
@@ -24,6 +71,8 @@ export class PlanScene {
     this.interiorAnimatables = [];
     this.interiorInteractive = [];
     this.interiorSetSubStep = null;
+    this.currentSubSteps = null;
+    this.tourLocked = false;
 
     this.macroGroup = new THREE.Group();
     this.interiorGroup = new THREE.Group();
@@ -938,9 +987,9 @@ export class PlanScene {
     return destId;
   }
 
-  enterStation(stationId) {
+  enterStation(stationId, { focusSubStep = null } = {}) {
     const st = STATIONS.find((s) => s.id === stationId);
-    if (!st) return;
+    if (!st) return null;
 
     // Limpiar interior previo
     while (this.interiorGroup.children.length > 0) {
@@ -953,7 +1002,8 @@ export class PlanScene {
     this.interiorAnimatables = animatables;
     this.interiorInteractive = interactiveObjects || [];
     this.interiorSetSubStep = setSubStep || null;
-    this.onInteriorSubSteps?.(subSteps || null);
+    this.currentSubSteps = subSteps || null;
+    this.onInteriorSubSteps?.(this.currentSubSteps);
 
     this.isInsideStation = true;
     this.currentInteriorId = stationId;
@@ -974,9 +1024,45 @@ export class PlanScene {
 
     this.controls.minDistance = 1.2;
     this.controls.maxDistance = 38;
-    this.camera.position.set(0, 7.5, 16);
-    this.controls.target.set(0, 1.8, -2);
+
+    // Encuadre calculado por etapa o sub-etapa inicial
+    const subCam =
+      focusSubStep !== null ? INTERIOR_SUBSTEP_CAMERAS[stationId]?.[focusSubStep] : null;
+    const baseCam = subCam || INTERIOR_CAMERAS[stationId] || { pos: [0, 7.2, 16.5], lookAt: [0, 1.8, -1.5] };
+    this.camera.position.set(...baseCam.pos);
+    this.controls.target.set(...baseCam.lookAt);
     this.camTransition.active = false;
+    this.controls.update();
+
+    if (focusSubStep !== null && this.interiorSetSubStep) {
+      this.interiorSetSubStep(focusSubStep);
+    }
+
+    return this.currentSubSteps;
+  }
+
+  selectInteriorSubStep(idx, { smoothCamera = true } = {}) {
+    if (!this.isInsideStation) return;
+    this.interiorSetSubStep?.(idx);
+    const subCam = INTERIOR_SUBSTEP_CAMERAS[this.currentInteriorId]?.[idx];
+    if (subCam && smoothCamera) {
+      this.camTransition.targetPos.set(...subCam.pos);
+      this.camTransition.targetLook.set(...subCam.lookAt);
+      this.camTransition.active = true;
+    }
+  }
+
+  setTourLock(locked) {
+    this.tourLocked = Boolean(locked);
+    if (this.controls) {
+      this.controls.enabled = !this.tourLocked;
+    }
+    if (this.tourLocked) {
+      this.keysPressed?.clear();
+      if (this.renderer?.domElement) {
+        this.renderer.domElement.style.cursor = 'default';
+      }
+    }
   }
 
   exitInterior() {
@@ -987,6 +1073,7 @@ export class PlanScene {
     this.interiorAnimatables = [];
     this.interiorInteractive = [];
     this.interiorSetSubStep = null;
+    this.currentSubSteps = null;
     this.onInteriorSubSteps?.(null);
     this.isInsideStation = false;
     this.currentInteriorId = null;
@@ -1041,11 +1128,16 @@ export class PlanScene {
 
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
+      if (this.tourLocked) return;
       this.pointerDownPos.set(e.clientX, e.clientY);
       this.camTransition.active = false;
     });
 
     dom.addEventListener('pointermove', (e) => {
+      if (this.tourLocked) {
+        dom.style.cursor = 'default';
+        return;
+      }
       const rect = dom.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1063,6 +1155,7 @@ export class PlanScene {
     });
 
     dom.addEventListener('pointerup', (e) => {
+      if (this.tourLocked) return;
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
       if (dist > 6) return; // Fue arrastre de cámara, no clic
 
@@ -1189,11 +1282,11 @@ export class PlanScene {
 
     // Transición suave de cámara
     if (this.camTransition.active) {
-      this.camera.position.lerp(this.camTransition.targetPos, 0.06);
-      this.controls.target.lerp(this.camTransition.targetLook, 0.06);
+      this.camera.position.lerp(this.camTransition.targetPos, 0.055);
+      this.controls.target.lerp(this.camTransition.targetLook, 0.055);
       if (
-        this.camera.position.distanceTo(this.camTransition.targetPos) < 0.15 &&
-        this.controls.target.distanceTo(this.camTransition.targetLook) < 0.15
+        this.camera.position.distanceTo(this.camTransition.targetPos) < 0.12 &&
+        this.controls.target.distanceTo(this.camTransition.targetLook) < 0.12
       ) {
         this.camTransition.active = false;
       }
@@ -1208,8 +1301,8 @@ export class PlanScene {
       });
     }
 
-    // Desplazamiento con teclas W, A, S, D relativo a la orientación de la cámara
-    if (this.keysPressed && this.keysPressed.size > 0) {
+    // Desplazamiento con teclas W, A, S, D relativo a la orientación de la cámara (deshabilitado durante el tour)
+    if (!this.tourLocked && this.keysPressed && this.keysPressed.size > 0) {
       const speed = (this.isInsideStation ? 8.5 : 24.0) * dt;
       const forward = new THREE.Vector3();
       this.camera.getWorldDirection(forward);

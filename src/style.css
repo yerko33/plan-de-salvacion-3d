@@ -417,6 +417,23 @@ body,
   line-height: 1.4;
 }
 
+.substeps-bar.tour-locked {
+  top: 74px;
+  bottom: auto;
+  pointer-events: none;
+  padding: 8px 14px;
+  opacity: 0.94;
+}
+
+.substeps-bar.tour-locked .timeline-item {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.substeps-bar.tour-locked .timeline-item.active {
+  opacity: 1;
+}
+
 .tour-narration-bar {
   position: absolute;
   bottom: 74px;

@@ -47,8 +47,19 @@ const substepsButtons = document.getElementById('substeps-buttons');
 const substepsDesc = document.getElementById('substeps-desc');
 let currentStationId = STATIONS[0].id;
 
+let currentSubSteps = null;
+
+function highlightSubStep(idx) {
+  if (!currentSubSteps || !currentSubSteps[idx]) return;
+  substepsDesc.textContent = currentSubSteps[idx].desc;
+  substepsButtons.querySelectorAll('.timeline-item').forEach((b, i) => {
+    b.classList.toggle('active', i === idx);
+  });
+}
+
 function renderSubSteps(subSteps) {
-  if (!subSteps || subSteps.length === 0) {
+  currentSubSteps = subSteps && subSteps.length > 0 ? subSteps : null;
+  if (!currentSubSteps) {
     substepsBar.classList.add('hidden-btn');
     substepsButtons.innerHTML = '';
     substepsDesc.textContent = '';
@@ -56,34 +67,49 @@ function renderSubSteps(subSteps) {
   }
 
   substepsBar.classList.remove('hidden-btn');
+  substepsBar.classList.toggle('tour-locked', tourPlaying);
   substepsButtons.innerHTML = '';
-  subSteps.forEach((step, idx) => {
+  currentSubSteps.forEach((step, idx) => {
     const btn = document.createElement('button');
     btn.className = `timeline-item ${idx === 0 ? 'active' : ''}`;
     btn.textContent = step.title;
+    btn.disabled = tourPlaying;
     btn.addEventListener('click', () => {
-      scene3D.interiorSetSubStep?.(idx);
-      substepsDesc.textContent = step.desc;
-      substepsButtons.querySelectorAll('.timeline-item').forEach((b, i) => {
-        b.classList.toggle('active', i === idx);
-      });
+      if (tourPlaying) return;
+      scene3D.selectInteriorSubStep(idx, { smoothCamera: true });
+      highlightSubStep(idx);
     });
     substepsButtons.appendChild(btn);
   });
-  substepsDesc.textContent = subSteps[0].desc;
+  substepsDesc.textContent = currentSubSteps[0].desc;
 }
 
 function updateInteriorUI(isInside) {
-  btnExitInterior.classList.toggle('hidden-btn', !isInside);
+  btnExitInterior.classList.toggle('hidden-btn', !isInside || tourPlaying);
+}
+
+function setTourLockUI(locked) {
+  scene3D.setTourLock(locked);
+  substepsBar.classList.toggle('tour-locked', locked);
+  substepsButtons.querySelectorAll('button').forEach((b) => {
+    b.disabled = locked;
+  });
+  updateInteriorUI(scene3D.isInsideStation);
+  if (locked) {
+    inspectorPanel.classList.add('hidden');
+    simPanel.classList.add('hidden');
+  }
 }
 
 function renderInspector(station) {
   if (!station) return;
   currentStationId = station.id;
-  if (window.innerWidth <= 900) {
-    simPanel.classList.add('hidden');
+  if (!tourPlaying) {
+    if (window.innerWidth <= 900) {
+      simPanel.classList.add('hidden');
+    }
+    inspectorPanel.classList.remove('hidden');
   }
-  inspectorPanel.classList.remove('hidden');
 
   inspCategory.textContent = station.category;
   inspTitle.textContent = station.title;
@@ -113,7 +139,7 @@ function renderInspector(station) {
   });
 
   // Actualizar estado activo en la línea de tiempo
-  document.querySelectorAll('.timeline-item').forEach((btn) => {
+  document.querySelectorAll('#timeline .timeline-item').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.id === station.id);
   });
 }
@@ -132,14 +158,21 @@ const scene3D = new PlanScene(container, {
 });
 
 btnExitInterior.addEventListener('click', () => {
+  if (tourPlaying) return;
   scene3D.exitInterior();
   updateInteriorUI(false);
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && scene3D.isInsideStation) {
-    scene3D.exitInterior();
-    updateInteriorUI(false);
+  if (e.key === 'Escape') {
+    if (tourPlaying) {
+      stopTour();
+      return;
+    }
+    if (scene3D.isInsideStation) {
+      scene3D.exitInterior();
+      updateInteriorUI(false);
+    }
   }
 });
 
@@ -175,23 +208,74 @@ function hideTourNarration() {
   tourNarrationBar?.classList.add('hidden-btn');
 }
 
-async function goToTourStep(idx, { narrate = false, runId = tourRunId } = {}) {
+function waitCancellable(ms, runId) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const tick = () => {
+      if (runId !== tourRunId) {
+        resolve(false);
+        return;
+      }
+      if (performance.now() - start >= ms) {
+        resolve(true);
+        return;
+      }
+      setTimeout(tick, 120);
+    };
+    tick();
+  });
+}
+
+async function runSubStepsAuto(subSteps, text, runId) {
+  if (!subSteps || subSteps.length <= 1) return true;
+
+  // Esperar brevemente para leer duración real del audio si está disponible
+  await waitCancellable(350, runId);
+  if (runId !== tourRunId) return false;
+
+  const audioDur =
+    tourNarrator.currentAudio && Number.isFinite(tourNarrator.currentAudio.duration) && tourNarrator.currentAudio.duration > 1
+      ? tourNarrator.currentAudio.duration * 1000
+      : Math.max(subSteps.length * 2600, text.length * 68);
+
+  const stepMs = Math.max(2200, Math.round(audioDur / subSteps.length));
+
+  for (let subIdx = 1; subIdx < subSteps.length; subIdx++) {
+    const ok = await waitCancellable(stepMs, runId);
+    if (!ok || runId !== tourRunId) return false;
+    scene3D.selectInteriorSubStep(subIdx, { smoothCamera: true });
+    highlightSubStep(subIdx);
+  }
+  // Breve pausa para apreciar la última sub-etapa antes de continuar
+  return waitCancellable(Math.min(2000, Math.round(stepMs * 0.65)), runId);
+}
+
+async function goToTourStep(idx, { narrate = false, runId = tourRunId, lockInterior = tourPlaying } = {}) {
   tourIndex = (idx + TOUR_SEQUENCE.length) % TOUR_SEQUENCE.length;
   const stId = TOUR_SEQUENCE[tourIndex];
   const st = STATIONS.find((s) => s.id === stId);
   if (!st) return { cancelled: true };
-  if (scene3D.isInsideStation) {
-    scene3D.exitInterior();
-    updateInteriorUI(false);
-  }
-  scene3D.focusStation(st.id);
+
+  // Entrar al interior de la etapa con encuadre calculado (y en sub-etapa 0 si tiene etapas internas)
+  const subSteps = scene3D.enterStation(st.id, { focusSubStep: 0 });
   scene3D.setSoulAtStation(st.id);
   renderInspector(st);
+  setTourLockUI(lockInterior);
+  if (subSteps && subSteps.length > 0) {
+    highlightSubStep(0);
+  }
   const text = showTourNarration(st, tourIndex);
 
   if (!narrate) return { cancelled: false };
-  const result = await tourNarrator.speak(st, text);
-  if (result.cancelled || runId !== tourRunId) return { cancelled: true };
+
+  const narrationPromise = tourNarrator.speak(st, text);
+  const subStepsPromise =
+    subSteps && subSteps.length > 1
+      ? runSubStepsAuto(subSteps, text, runId)
+      : Promise.resolve(true);
+
+  const [result, subOk] = await Promise.all([narrationPromise, subStepsPromise]);
+  if (result.cancelled || !subOk || runId !== tourRunId) return { cancelled: true };
   return { cancelled: false };
 }
 
@@ -200,13 +284,14 @@ async function startTour() {
   const runId = tourRunId;
   tourPlaying = true;
   btnTourPlay.textContent = '⏸ Pausar Tour';
+  setTourLockUI(true);
 
   let step = tourIndex;
   while (tourPlaying && runId === tourRunId) {
-    const res = await goToTourStep(step, { narrate: true, runId });
+    const res = await goToTourStep(step, { narrate: true, runId, lockInterior: true });
     if (res.cancelled || !tourPlaying || runId !== tourRunId) break;
-    await new Promise((r) => setTimeout(r, 900));
-    if (!tourPlaying || runId !== tourRunId) break;
+    const ok = await waitCancellable(900, runId);
+    if (!ok || !tourPlaying || runId !== tourRunId) break;
     step = (tourIndex + 1) % TOUR_SEQUENCE.length;
     if (step === 0) {
       stopTour();
@@ -221,6 +306,7 @@ function stopTour() {
   btnTourPlay.textContent = '▶ Tour Guiado';
   tourNarrator.stop();
   hideTourNarration();
+  setTourLockUI(false);
 }
 
 btnTourPlay.addEventListener('click', () => {
@@ -229,13 +315,25 @@ btnTourPlay.addEventListener('click', () => {
 });
 
 btnTourPrev.addEventListener('click', () => {
+  const wasPlaying = tourPlaying;
   stopTour();
-  goToTourStep(tourIndex - 1, { narrate: true });
+  tourIndex = (tourIndex - 1 + TOUR_SEQUENCE.length) % TOUR_SEQUENCE.length;
+  if (wasPlaying) {
+    startTour();
+  } else {
+    goToTourStep(tourIndex, { narrate: true, lockInterior: false });
+  }
 });
 
 btnTourNext.addEventListener('click', () => {
+  const wasPlaying = tourPlaying;
   stopTour();
-  goToTourStep(tourIndex + 1, { narrate: true });
+  tourIndex = (tourIndex + 1) % TOUR_SEQUENCE.length;
+  if (wasPlaying) {
+    startTour();
+  } else {
+    goToTourStep(tourIndex, { narrate: true, lockInterior: false });
+  }
 });
 
 btnTourVoice?.addEventListener('click', () => {
