@@ -163,23 +163,34 @@ function waitMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function nextFrame() {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
 async function fadeEnterStation(stationId, { focusSubStep = null, runId = null } = {}) {
   const isCancelled = () => runId !== null && runId !== tourRunId;
   if (!scene3D.isInsideStation) {
     scene3D.zoomTowardStationForEntry(stationId);
   }
   stageFadeOverlay?.classList.add('active');
-  const okFade = runId !== null ? await waitCancellable(430, runId) : (await waitMs(430), true);
+  const okFade = runId !== null ? await waitCancellable(340, runId) : (await waitMs(340), true);
   if (!okFade || isCancelled()) {
     stageFadeOverlay?.classList.remove('active');
     return { cancelled: true, subSteps: null };
   }
 
+  // Construir la escena y pre-renderizar 1 frame detrás del velo opaco para compilar shaders sin tirones
   const subSteps = scene3D.enterStation(stationId, { focusSubStep, startSlightlyZoomedOut: true });
-  requestAnimationFrame(() => {
+  scene3D.prewarmRender();
+  await nextFrame();
+  await nextFrame();
+  if (isCancelled()) {
     stageFadeOverlay?.classList.remove('active');
-  });
-  const okReveal = runId !== null ? await waitCancellable(340, runId) : (await waitMs(340), true);
+    return { cancelled: true, subSteps };
+  }
+
+  stageFadeOverlay?.classList.remove('active');
+  const okReveal = runId !== null ? await waitCancellable(300, runId) : (await waitMs(300), true);
   if (!okReveal || isCancelled()) {
     return { cancelled: true, subSteps };
   }
@@ -191,17 +202,23 @@ async function fadeExitStation({ returnToStation = null, runId = null } = {}) {
   const isCancelled = () => runId !== null && runId !== tourRunId;
   scene3D.nudgeInteriorOutward();
   stageFadeOverlay?.classList.add('active');
-  const okFade = runId !== null ? await waitCancellable(430, runId) : (await waitMs(430), true);
+  const okFade = runId !== null ? await waitCancellable(320, runId) : (await waitMs(320), true);
   if (!okFade || isCancelled()) {
     stageFadeOverlay?.classList.remove('active');
     return false;
   }
 
   scene3D.exitInterior({ returnToStation });
-  requestAnimationFrame(() => {
+  scene3D.prewarmRender();
+  await nextFrame();
+  await nextFrame();
+  if (isCancelled()) {
     stageFadeOverlay?.classList.remove('active');
-  });
-  const okReveal = runId !== null ? await waitCancellable(380, runId) : (await waitMs(380), true);
+    return false;
+  }
+
+  stageFadeOverlay?.classList.remove('active');
+  const okReveal = runId !== null ? await waitCancellable(300, runId) : (await waitMs(300), true);
   return okReveal && !isCancelled();
 }
 

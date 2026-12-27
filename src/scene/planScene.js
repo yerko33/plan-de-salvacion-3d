@@ -161,6 +161,8 @@ export class PlanScene {
     this.controls.dampingFactor = 0.06;
     this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = true;
+    this.controls.enableZoom = true;
+    this.controls.zoomSpeed = 1.25;
     this.controls.enablePan = true;
     this.controls.panSpeed = 1.15;
     this.controls.rotateSpeed = 0.85;
@@ -1156,7 +1158,11 @@ export class PlanScene {
   setTourLock(locked) {
     this.tourLocked = Boolean(locked);
     if (this.controls) {
-      this.controls.enabled = !this.tourLocked;
+      // Mantener siempre el zoom habilitado dentro de cada etapa; bloquear rotación y paneo durante el tour
+      this.controls.enabled = true;
+      this.controls.enableZoom = true;
+      this.controls.enableRotate = !this.tourLocked;
+      this.controls.enablePan = !this.tourLocked;
     }
     if (this.tourLocked) {
       this.keysPressed?.clear();
@@ -1164,6 +1170,11 @@ export class PlanScene {
         this.renderer.domElement.style.cursor = 'default';
       }
     }
+  }
+
+  prewarmRender() {
+    this.controls.update();
+    this.composer.render();
   }
 
   exitInterior({ returnToStation = null } = {}) {
@@ -1240,6 +1251,15 @@ export class PlanScene {
     window.addEventListener('resize', () => this.onResize());
 
     const dom = this.renderer.domElement;
+    dom.addEventListener(
+      'wheel',
+      () => {
+        if (this.isInsideStation || !this.tourLocked) {
+          this.camTransition.active = false;
+        }
+      },
+      { passive: true }
+    );
     dom.addEventListener('pointerdown', (e) => {
       if (this.tourLocked) return;
       this.pointerDownPos.set(e.clientX, e.clientY);
@@ -1420,13 +1440,14 @@ export class PlanScene {
     const s = 1 + Math.sin(elapsed * 3.5) * 0.1;
     this.soulOrb.scale.set(s, s, s);
 
-    // Transición suave de cámara
+    // Transición suave de cámara independiente del framerate
     if (this.camTransition.active) {
-      this.camera.position.lerp(this.camTransition.targetPos, 0.055);
-      this.controls.target.lerp(this.camTransition.targetLook, 0.055);
+      const alpha = 1 - Math.exp(-5.8 * Math.min(dt, 0.05));
+      this.camera.position.lerp(this.camTransition.targetPos, alpha);
+      this.controls.target.lerp(this.camTransition.targetLook, alpha);
       if (
-        this.camera.position.distanceTo(this.camTransition.targetPos) < 0.12 &&
-        this.controls.target.distanceTo(this.camTransition.targetLook) < 0.12
+        this.camera.position.distanceTo(this.camTransition.targetPos) < 0.08 &&
+        this.controls.target.distanceTo(this.camTransition.targetLook) < 0.08
       ) {
         this.camTransition.active = false;
       }
