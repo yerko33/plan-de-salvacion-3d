@@ -995,6 +995,7 @@ export class PlanScene {
     const st = STATIONS.find((s) => s.id === stationId);
     if (!st) return null;
     this.cancelPathTravel();
+    this.userAdjustedZoom = false;
 
     // Limpiar interior previo
     while (this.interiorGroup.children.length > 0) {
@@ -1149,8 +1150,19 @@ export class PlanScene {
     this.interiorSetSubStep?.(idx);
     const subCam = INTERIOR_SUBSTEP_CAMERAS[this.currentInteriorId]?.[idx];
     if (subCam && smoothCamera) {
-      this.camTransition.targetPos.set(...subCam.pos);
-      this.camTransition.targetLook.set(...subCam.lookAt);
+      const targetLook = new THREE.Vector3(...subCam.lookAt);
+      const targetPos = new THREE.Vector3(...subCam.pos);
+      // Si el usuario ajustó el zoom manualmente dentro de la etapa, conservar su distancia de zoom
+      if (this.userAdjustedZoom) {
+        const currentDist = this.camera.position.distanceTo(this.controls.target);
+        const dir = targetPos.clone().sub(targetLook);
+        if (dir.lengthSq() > 0.0001) {
+          dir.normalize();
+          targetPos.copy(targetLook).addScaledVector(dir, currentDist);
+        }
+      }
+      this.camTransition.targetPos.copy(targetPos);
+      this.camTransition.targetLook.copy(targetLook);
       this.camTransition.active = true;
     }
   }
@@ -1254,7 +1266,20 @@ export class PlanScene {
     dom.addEventListener(
       'wheel',
       () => {
-        if (this.isInsideStation || !this.tourLocked) {
+        if (this.isInsideStation) {
+          this.userAdjustedZoom = true;
+          this.camTransition.active = false;
+        } else if (!this.tourLocked) {
+          this.camTransition.active = false;
+        }
+      },
+      { passive: true }
+    );
+    dom.addEventListener(
+      'touchstart',
+      (e) => {
+        if (this.isInsideStation && e.touches.length >= 2) {
+          this.userAdjustedZoom = true;
           this.camTransition.active = false;
         }
       },
