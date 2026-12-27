@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createRealisticCharacter, poseKneelPray, poseSit, poseWeep } from './characters.js';
+import { createRealisticCharacter, createEdenHuman, poseKneelPray, poseSit, poseWeep } from './characters.js';
 import { loadAICharacter } from '../characters/AICharacter.js';
 import { buildProceduralEdenEnvironment, createOrganicTree, getEdenTerrainHeight } from './edenEnvironment.js';
-import { makeLion, makeTiger, makeZebra } from './edenAnimals.js';
+import { makeLion, makeTiger, makeZebra, makeDeer, makeLamb, makeRabbit } from './edenAnimals.js';
 import {
   getMarbleTexture,
   getGrassTexture,
@@ -1590,14 +1590,46 @@ export function buildInteriorScene(stationId) {
       });
       knowledgeTree.position.set(-2.6, getEdenTerrainHeight(-2.6, -2.8), -2.8);
 
-      // Serpiente enroscada en el Árbol de la Ciencia del Bien y del Mal
+      // Serpiente esculpida con escamas esmeralda-doradas procedurales y lengua bífida
       const serpentGroup = new THREE.Group();
-      const serpentMat = new THREE.MeshStandardMaterial({
-        color: '#2b5839',
-        emissive: '#132a1c',
-        emissiveIntensity: 0.2,
-        roughness: 0.32,
-        metalness: 0.25
+      const scaleCanvas = document.createElement('canvas');
+      scaleCanvas.width = 128;
+      scaleCanvas.height = 256;
+      const sCtx = scaleCanvas.getContext('2d');
+      sCtx.fillStyle = '#1b4332';
+      sCtx.fillRect(0, 0, 128, 256);
+      for (let row = 0; row < 24; row++) {
+        for (let col = 0; col < 10; col++) {
+          const sx = col * 14 + (row % 2 === 0 ? 0 : 7);
+          const sy = row * 11;
+          sCtx.fillStyle = (row + col) % 3 === 0 ? '#40916c' : '#2d6a4f';
+          sCtx.beginPath();
+          sCtx.moveTo(sx, sy - 6);
+          sCtx.lineTo(sx + 6, sy);
+          sCtx.lineTo(sx, sy + 6);
+          sCtx.lineTo(sx - 6, sy);
+          sCtx.closePath();
+          sCtx.fill();
+          sCtx.strokeStyle = 'rgba(212,175,55,0.28)';
+          sCtx.lineWidth = 1;
+          sCtx.stroke();
+        }
+      }
+      const scaleTex = new THREE.CanvasTexture(scaleCanvas);
+      scaleTex.wrapS = THREE.RepeatWrapping;
+      scaleTex.wrapT = THREE.RepeatWrapping;
+      scaleTex.repeat.set(2, 6);
+      scaleTex.colorSpace = THREE.SRGBColorSpace;
+
+      const serpentMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        map: scaleTex,
+        emissive: '#0d2818',
+        emissiveIntensity: 0.22,
+        roughness: 0.28,
+        metalness: 0.18,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.22
       });
       const serpentCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0.28, 0.55, 0.12),
@@ -1607,11 +1639,11 @@ export function buildInteriorScene(stationId) {
         new THREE.Vector3(0.38, 2.38, 0.45),
         new THREE.Vector3(0.55, 2.28, 0.85)
       ]);
-      const serpentGeo = new THREE.TubeGeometry(serpentCurve, 44, 0.055, 10, false);
+      const serpentGeo = new THREE.TubeGeometry(serpentCurve, 52, 0.058, 12, false);
       const sPos = serpentGeo.attributes.position;
       for (let i = 0; i < sPos.count; i++) {
         const py = sPos.getY(i);
-        const taper = py < 0.7 ? 0.65 : py > 2.2 ? 0.78 : 1.0;
+        const taper = py < 0.7 ? 0.55 : py > 2.2 ? 0.78 : 1.0;
         const center = serpentCurve.getPointAt(THREE.MathUtils.clamp((py - 0.55) / 1.9, 0, 1));
         sPos.setX(i, center.x + (sPos.getX(i) - center.x) * taper);
         sPos.setZ(i, center.z + (sPos.getZ(i) - center.z) * taper);
@@ -1622,15 +1654,23 @@ export function buildInteriorScene(stationId) {
 
       const serpentHead = new THREE.Group();
       serpentHead.position.set(0.58, 2.27, 0.92);
-      const sSkull = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), serpentMat);
-      sSkull.scale.set(0.85, 0.7, 1.35);
-      const sEyeMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.7 });
+      const sSkull = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 12), serpentMat);
+      sSkull.scale.set(0.92, 0.64, 1.48);
+      const sEyeMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 0.85 });
+      const sSlitMat = new THREE.MeshBasicMaterial({ color: '#09090b' });
       [-1, 1].forEach((side) => {
-        const sEye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), sEyeMat);
-        sEye.position.set(side * 0.045, 0.025, 0.05);
-        serpentHead.add(sEye);
+        const sEye = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), sEyeMat);
+        sEye.position.set(side * 0.048, 0.024, 0.052);
+        const sSlit = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.020, 0.010), sSlitMat);
+        sSlit.position.set(side * 0.054, 0.024, 0.062);
+        serpentHead.add(sEye, sSlit);
       });
-      serpentHead.add(sSkull);
+      // Lengua bífida carmesí sutil
+      const tongueMat = new THREE.MeshBasicMaterial({ color: '#dc2626' });
+      const tongueStem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.075, 5), tongueMat);
+      tongueStem.rotation.x = Math.PI / 2;
+      tongueStem.position.set(0, -0.008, 0.13);
+      serpentHead.add(sSkull, tongueStem);
       serpentGroup.add(serpentBody, serpentHead);
       knowledgeTree.add(serpentGroup);
 
@@ -1721,162 +1761,20 @@ export function buildInteriorScene(stationId) {
         root.add(fGroup);
       }
 
-      // Animales realistas en el Jardín de Edén: Ciervo con astas, Cordero lanudo, Conejos, León, Tigre y Cebra
-      const makeDeer = () => {
-        const d = new THREE.Group();
-        const fur = new THREE.MeshStandardMaterial({ color: '#9c6644', roughness: 0.78 });
-        const belly = new THREE.MeshStandardMaterial({ color: '#ede0d4', roughness: 0.85 });
-        const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42', roughness: 0.4 });
-        const antlerMat = new THREE.MeshStandardMaterial({ color: '#d5bdaf', roughness: 0.7 });
-
-        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), fur);
-        torso.scale.set(0.78, 0.82, 1.55);
-        torso.position.y = 0.72;
-        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), belly);
-        chest.position.set(0, 0.7, 0.34);
-
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.5, 12), fur);
-        neck.position.set(0, 1.0, 0.42);
-        neck.rotation.x = 0.42;
-
-        const headGroup = new THREE.Group();
-        headGroup.position.set(0, 1.24, 0.56);
-        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), fur);
-        skull.scale.set(0.85, 0.9, 1.2);
-        const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, 0.18, 10), fur);
-        snout.rotation.x = Math.PI / 2;
-        snout.position.set(0, -0.02, 0.16);
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), dark);
-        nose.position.set(0, -0.01, 0.25);
-
-        [-1, 1].forEach((side) => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), dark);
-          eye.position.set(side * 0.09, 0.03, 0.07);
-          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 8), fur);
-          ear.position.set(side * 0.11, 0.1, -0.03);
-          ear.rotation.z = side * -0.5;
-          const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.34, 6), antlerMat);
-          antler.position.set(side * 0.07, 0.22, -0.02);
-          antler.rotation.z = side * -0.25;
-          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.16, 6), antlerMat);
-          branch.position.set(side * 0.12, 0.28, 0.04);
-          branch.rotation.set(0.5, 0, side * -0.6);
-          headGroup.add(eye, ear, antler, branch);
-        });
-        headGroup.add(skull, snout, nose);
-
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 8), belly);
-        tail.position.set(0, 0.78, -0.5);
-        tail.rotation.x = -0.8;
-
-        [
-          [-0.14, 0.32],
-          [0.14, 0.32],
-          [-0.14, -0.32],
-          [0.14, -0.32]
-        ].forEach(([lx, lz]) => {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.032, 0.62, 10), fur);
-          leg.position.set(lx, 0.31, lz);
-          const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.05, 8), dark);
-          hoof.position.set(lx, 0.025, lz);
-          d.add(leg, hoof);
-        });
-
-        d.add(torso, chest, neck, headGroup, tail);
-        d.traverse((o) => {
-          if (o.isMesh) o.castShadow = true;
-        });
-        d.userData.head = headGroup;
-        return d;
-      };
-
+      // Animales esculpidos y orgánicos en el Jardín de Edén (importados de edenAnimals.js)
       const deer = makeDeer();
       deer.position.set(4.8, getEdenTerrainHeight(4.8, 2.2), 2.2);
       deer.rotation.y = -0.8;
       root.add(deer);
-
-      const makeLamb = () => {
-        const l = new THREE.Group();
-        const wool = new THREE.MeshStandardMaterial({ color: '#f8f9fa', roughness: 0.95 });
-        const faceMat = new THREE.MeshStandardMaterial({ color: '#d5bdaf', roughness: 0.75 });
-        const dark = new THREE.MeshStandardMaterial({ color: '#2b2d42' });
-
-        [
-          [0, 0.42, 0, 0.24],
-          [0.08, 0.45, 0.12, 0.18],
-          [-0.08, 0.45, -0.1, 0.19],
-          [0, 0.48, -0.14, 0.17]
-        ].forEach(([wx, wy, wz, wr]) => {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(wr, 12, 12), wool);
-          puff.position.set(wx, wy, wz);
-          l.add(puff);
-        });
-
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), faceMat);
-        head.scale.set(0.85, 0.95, 1.2);
-        head.position.set(0, 0.56, 0.28);
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), faceMat);
-          ear.scale.set(1.4, 0.5, 0.6);
-          ear.position.set(side * 0.12, 0.58, 0.24);
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), dark);
-          eye.position.set(side * 0.06, 0.58, 0.37);
-          l.add(ear, eye);
-        });
-        [
-          [-0.09, 0.12],
-          [0.09, 0.12],
-          [-0.09, -0.12],
-          [0.09, -0.12]
-        ].forEach(([lx, lz]) => {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.28, 8), faceMat);
-          leg.position.set(lx, 0.14, lz);
-          l.add(leg);
-        });
-        l.add(head);
-        l.traverse((o) => {
-          if (o.isMesh) o.castShadow = true;
-        });
-        return l;
-      };
 
       const lamb = makeLamb();
       lamb.position.set(2.4, getEdenTerrainHeight(2.4, -0.8), -0.8);
       lamb.rotation.y = 0.6;
       root.add(lamb);
 
-      const makeRabbit = () => {
-        const r = new THREE.Group();
-        const fur = new THREE.MeshStandardMaterial({ color: '#e5e5e5', roughness: 0.85 });
-        const pink = new THREE.MeshStandardMaterial({ color: '#f4acb7', roughness: 0.6 });
-        const dark = new THREE.MeshStandardMaterial({ color: '#1f2937' });
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 14), fur);
-        body.scale.set(0.88, 0.85, 1.25);
-        body.position.y = 0.16;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 14), fur);
-        head.position.set(0, 0.29, 0.17);
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), pink);
-        nose.position.set(0, 0.28, 0.28);
-        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), fur);
-        tail.position.set(0, 0.14, -0.2);
-        [-1, 1].forEach((side) => {
-          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.2, 8), fur);
-          ear.position.set(side * 0.045, 0.44, 0.14);
-          ear.rotation.z = side * -0.15;
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), dark);
-          eye.position.set(side * 0.06, 0.31, 0.25);
-          r.add(ear, eye);
-        });
-        r.add(body, head, nose, tail);
-        r.traverse((o) => {
-          if (o.isMesh) o.castShadow = true;
-        });
-        return r;
-      };
-
-      const rabbit1 = makeRabbit();
+      const rabbit1 = makeRabbit('#e7dfd5');
       rabbit1.position.set(-2.2, getEdenTerrainHeight(-2.2, 3.2), 3.2);
-      const rabbit2 = makeRabbit();
+      const rabbit2 = makeRabbit('#cbb69d');
       rabbit2.position.set(2.5, getEdenTerrainHeight(2.5, 4.4), 4.4);
 
       const lion = makeLion();
@@ -1932,7 +1830,18 @@ export function buildInteriorScene(stationId) {
         birds.push(b);
       }
 
-      // Mariposas animadas cerca de las flores y el claro
+      // Mariposas con alas esculpidas bilobuladas cerca de las flores y el claro
+      const bfWingShape = new THREE.Shape();
+      bfWingShape.moveTo(0, 0);
+      bfWingShape.quadraticCurveTo(0.065, 0.075, 0.095, 0.025);
+      bfWingShape.quadraticCurveTo(0.06, -0.005, 0.075, -0.055);
+      bfWingShape.quadraticCurveTo(0.035, -0.075, 0, -0.015);
+      bfWingShape.closePath();
+      const bfWingGeoR = new THREE.ShapeGeometry(bfWingShape, 6);
+      bfWingGeoR.rotateX(-Math.PI / 2);
+      const bfWingGeoL = bfWingGeoR.clone();
+      bfWingGeoL.scale(-1, 1, 1);
+
       const butterflies = [];
       const bfColors = ['#fbbf24', '#f472b6', '#60a5fa', '#fb923c'];
       for (let i = 0; i < 6; i++) {
@@ -1940,15 +1849,11 @@ export function buildInteriorScene(stationId) {
         const wMat = new THREE.MeshStandardMaterial({
           color: bfColors[i % bfColors.length],
           emissive: bfColors[i % bfColors.length],
-          emissiveIntensity: 0.25,
+          emissiveIntensity: 0.28,
           side: THREE.DoubleSide
         });
-        const wL = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), wMat);
-        wL.rotation.x = -Math.PI / 2;
-        wL.position.x = -0.03;
-        const wR = new THREE.Mesh(new THREE.CircleGeometry(0.055, 6), wMat);
-        wR.rotation.x = -Math.PI / 2;
-        wR.position.x = 0.03;
+        const wL = new THREE.Mesh(bfWingGeoL, wMat);
+        const wR = new THREE.Mesh(bfWingGeoR, wMat);
         bf.add(wL, wR);
         bf.userData = {
           wL, wR,
@@ -1960,20 +1865,38 @@ export function buildInteriorScene(stationId) {
         butterflies.push(bf);
       }
 
-      // Adán y Eva + fruto prohibido compartido en mano de Eva durante la escena de elección
-      const adam = createRealisticCharacter({ robeColor: '#e9edc9', hairColor: '#4a3525', scale: 1.06 });
-      const eve = createRealisticCharacter({
-        robeColor: '#faedcd',
-        hairColor: '#5c3d2e',
-        scale: 1.0,
+      // Adán y Eva esculpidos con anatomía orgánica, cabello ondulado, lino tejido y fruto compartido
+      const adam = createEdenHuman({
+        gender: 'male',
+        robeColor: '#e8dfc8',
+        trimColor: '#6b7b4b',
+        sashColor: '#7c6340',
+        skinColor: '#e2a984',
+        hairColor: '#432c1d',
+        eyeColor: '#4a3520',
+        scale: 1.07
+      });
+      const eve = createEdenHuman({
         gender: 'female',
-        hasLongHair: true
+        robeColor: '#f7efe0',
+        trimColor: '#84a98c',
+        sashColor: '#98a87b',
+        skinColor: '#ebb794',
+        hairColor: '#5c3621',
+        eyeColor: '#526338',
+        scale: 1.01
       });
       const heldFruit = new THREE.Mesh(
-        new THREE.SphereGeometry(0.085, 10, 10),
-        new THREE.MeshStandardMaterial({ color: '#e63946', emissive: '#e63946', emissiveIntensity: 0.5, roughness: 0.25 })
+        new THREE.SphereGeometry(0.082, 12, 12),
+        new THREE.MeshPhysicalMaterial({
+          color: '#dc2626',
+          emissive: '#b91c1c',
+          emissiveIntensity: 0.35,
+          roughness: 0.22,
+          clearcoat: 0.7
+        })
       );
-      heldFruit.position.set(0, -0.58, 0.06);
+      heldFruit.position.set(0, -0.54, 0.06);
       heldFruit.visible = false;
       eve.rightArm.shoulder.add(heldFruit);
       root.add(adam.group, eve.group);
