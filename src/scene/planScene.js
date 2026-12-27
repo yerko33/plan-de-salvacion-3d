@@ -717,15 +717,24 @@ export class PlanScene {
       group.add(starRing);
       group.userData.animRing = starRing;
     } else if (st.id === 'outer-darkness') {
-      // Cráter oscuro abismal de obsidiana
-      const voidMat = new THREE.MeshStandardMaterial({ color: '#0b0c14', roughness: 0.98, metalness: 0.1 });
+      // Cráter oscuro abismal de obsidiana con agujas fracturadas y anillo quebrado
+      const voidMat = new THREE.MeshStandardMaterial({ color: '#0b0c14', roughness: 0.96, metalness: 0.15 });
       const crater = new THREE.Mesh(new THREE.DodecahedronGeometry(r * 0.56, 0), voidMat);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.72, 4), voidMat);
+        spike.position.set(Math.cos(a) * r * 0.52, -0.05, Math.sin(a) * r * 0.52);
+        spike.rotation.z = Math.cos(a) * -0.45;
+        spike.rotation.x = Math.sin(a) * 0.45;
+        group.add(spike);
+      }
       const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(r * 0.72, 0.06, 8, 24),
-        new THREE.MeshBasicMaterial({ color: '#3b3d54', transparent: true, opacity: 0.45 })
+        new THREE.TorusGeometry(r * 0.76, 0.06, 8, 28, Math.PI * 1.65),
+        new THREE.MeshBasicMaterial({ color: '#5c1420', transparent: true, opacity: 0.55 })
       );
       rim.rotation.x = Math.PI / 2.2;
       group.add(crater, rim);
+      group.userData.animRing = rim;
     }
   }
 

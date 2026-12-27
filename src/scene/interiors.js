@@ -5043,36 +5043,187 @@ export function buildInteriorScene(stationId) {
     }
 
     case 'outer-darkness': {
-      // Tinieblas de afuera: plataforma abismal de obsidiana de Blender
+      // Tinieblas de Afuera: plataforma abismal de obsidiana de Blender + vacío GLSL (D. y C. 76:32-36)
       loadStageGLB('models/stage_outer-darkness.glb', root);
-      const dimLight = new THREE.PointLight('#495057', 1.8, 22);
-      dimLight.position.set(0, 6, 3);
-      root.add(dimLight);
 
-      const floor = new THREE.Mesh(
-        new THREE.CircleGeometry(14, 32),
-        new THREE.MeshStandardMaterial({ color: '#090a0f', roughness: 1 })
-      );
+      const darkTime = { value: 0 };
+
+      // Iluminación fría y muy tenue para legibilidad sin transmitir gloria
+      const dimLight = new THREE.PointLight('#64748b', 1.9, 24);
+      dimLight.position.set(0, 6.5, 4);
+      const emberUnderGlow = new THREE.PointLight('#7f1d1d', 1.2, 18);
+      emberUnderGlow.position.set(0, 1.8, -5.5);
+      root.add(dimLight, emberUnderGlow);
+
+      // Piso de obsidiana agrietada GLSL con fisuras sombrías y brasas muy apagadas
+      const obsidianFloorMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: darkTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float crack1 = abs(sin(p.x * 11.0 + sin(p.y * 7.0)) * cos(p.y * 11.0 - cos(p.x * 6.0)));
+            float crackMask = 1.0 - smoothstep(0.0, 0.09, crack1);
+            float pulse = 0.45 + 0.55 * sin(uTime * 1.1 + r * 4.0);
+            vec3 base = vec3(0.035, 0.038, 0.055);
+            vec3 ember = vec3(0.32, 0.05, 0.06) * pulse * (1.0 - smoothstep(0.35, 0.95, r));
+            vec3 col = base + ember * crackMask;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(14.2, 48), obsidianFloorMat);
       floor.rotation.x = -Math.PI / 2;
+      floor.position.y = 0.02;
       root.add(floor);
+
+      // Neblina abismal oscura arremolinada sobre el borde del vacío
+      const abyssMistMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: darkTime },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float ang = atan(p.y, p.x);
+            float swirl = 0.5 + 0.5 * sin(ang * 4.0 + r * 7.0 - uTime * 0.5);
+            float band = smoothstep(0.32, 0.72, r) * (1.0 - smoothstep(0.78, 1.0, r));
+            vec3 col = mix(vec3(0.05, 0.04, 0.08), vec3(0.16, 0.06, 0.08), swirl * 0.45);
+            gl_FragColor = vec4(col, band * (0.35 + 0.25 * swirl));
+          }
+        `
+      });
+      const abyssMist = new THREE.Mesh(new THREE.CircleGeometry(15.5, 48), abyssMistMat);
+      abyssMist.rotation.x = -Math.PI / 2;
+      abyssMist.position.y = 0.14;
+      root.add(abyssMist);
+
+      // Monolitos fracturados de obsidiana alrededor del abismo
+      const obsidianMat = new THREE.MeshStandardMaterial({
+        map: getStoneTexture('#1e1b24', '#09090d'),
+        roughness: 0.85,
+        metalness: 0.2
+      });
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.25;
+        const rad = 8.4 + (i % 2) * 1.6;
+        const h = 1.6 + (i % 3) * 1.1;
+        const shard = new THREE.Mesh(new THREE.ConeGeometry(0.65 + (i % 2) * 0.25, h, 5), obsidianMat);
+        shard.position.set(Math.cos(a) * rad, h * 0.45, Math.sin(a) * rad);
+        shard.rotation.set((i % 2 === 0 ? 0.15 : -0.12), a, (i % 3 - 1) * 0.16);
+        shard.castShadow = true;
+        shard.receiveShadow = true;
+        root.add(shard);
+      }
+
+      // Risco de obsidiana al fondo donde permanece Lucifer (Satanás)
+      const cragGeo = new THREE.IcosahedronGeometry(1.9, 2);
+      const cPos = cragGeo.attributes.position;
+      for (let i = 0; i < cPos.count; i++) {
+        const vx = cPos.getX(i), vy = cPos.getY(i), vz = cPos.getZ(i);
+        const n = 0.8 + 0.3 * Math.sin(vx * 2.8 + vz * 2.3);
+        cPos.setXYZ(i, vx * n * 1.25, Math.max(0, vy * 0.65), vz * n);
+      }
+      cragGeo.computeVertexNormals();
+      const crag = new THREE.Mesh(cragGeo, obsidianMat);
+      crag.position.set(0, 0, -5.8);
+      root.add(crag);
+
+      const satan = createRealisticCharacter({
+        archetype: 'lucifer',
+        robeColor: '#1f1218',
+        skinColor: '#6c757d',
+        hairColor: '#0b090a',
+        sashColor: '#450a0a',
+        emissive: '#3b0712',
+        emissiveIntensity: 0.25,
+        scale: 1.16,
+        hasWings: true,
+        isSpirit: true
+      });
+      satan.group.position.set(0, 1.05, -5.8);
+      satan.group.lookAt(0, 1.05, 4);
+      satan.leftArm.shoulder.rotation.set(-0.35, 0, 0.25);
+      satan.rightArm.shoulder.rotation.set(-0.35, 0, -0.25);
+      root.add(satan.group);
+
+      // Anillo oscuro fracturado flotando en lo alto (ausencia de gloria)
+      const voidRing = new THREE.Mesh(
+        new THREE.TorusGeometry(6.4, 0.07, 8, 40, Math.PI * 1.55),
+        new THREE.MeshBasicMaterial({ color: '#450a0a', transparent: true, opacity: 0.45 })
+      );
+      voidRing.rotation.x = Math.PI / 2 + 0.16;
+      voidRing.position.set(0, 8.2, -1.5);
+      root.add(voidRing);
+
+      // Diminuto destello lejano de gloria inalcanzable en lo más alto del firmamento
+      const distantLight = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 12),
+        new THREE.MeshBasicMaterial({ color: '#fef3c7', transparent: true, opacity: 0.65 })
+      );
+      distantLight.position.set(0, 14.5, -16.0);
+      root.add(distantLight);
+
+      // Cenizas y brasas apagadas cayendo lentamente en el vacío
+      const ashCount = 180;
+      const ashPos = new Float32Array(ashCount * 3);
+      for (let i = 0; i < ashCount; i++) {
+        const a = (i * 2.39996) % (Math.PI * 2);
+        const rad = 1.2 + ((i * 3.19) % 12.0);
+        ashPos[i * 3] = Math.cos(a) * rad;
+        ashPos[i * 3 + 1] = 0.3 + ((i * 1.93) % 9.5);
+        ashPos[i * 3 + 2] = Math.sin(a) * rad;
+      }
+      const ashGeo = new THREE.BufferGeometry();
+      ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
+      const ashMotes = new THREE.Points(
+        ashGeo,
+        new THREE.PointsMaterial({ color: '#6b7280', size: 0.085, transparent: true, opacity: 0.55, depthWrite: false })
+      );
+      root.add(ashMotes);
 
       const weepers = [];
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         const r = 2.8 + (i % 2) * 2.4;
         const fig = createRealisticCharacter({
-          robeColor: '#343a40',
+          robeColor: i % 2 === 0 ? '#2b2d38' : '#343a40',
           skinColor: '#6c757d',
           emissive: '#000000',
           scale: 0.95
         });
         poseWeep(fig);
-        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        fig.group.position.set(Math.cos(a) * r, 0, Math.sin(a) * r + 0.8);
+        fig.group.lookAt(0, 0, 0.8);
         root.add(fig.group);
         weepers.push(fig);
       }
 
       animatables.push((t) => {
+        darkTime.value = t;
+        voidRing.rotation.z = t * 0.06;
+        ashMotes.rotation.y = -t * 0.03;
+        emberUnderGlow.intensity = 1.0 + Math.sin(t * 1.4) * 0.25;
+        satan.head.rotation.y = Math.sin(t * 0.5) * 0.14;
         weepers.forEach((f, idx) => {
           f.torsoPivot.rotation.x = 0.48 + Math.sin(t * 3 + idx) * 0.06;
         });
