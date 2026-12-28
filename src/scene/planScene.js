@@ -112,7 +112,6 @@ export class PlanScene {
     this.initStations();
     this.initBaseConnections();
     this.initSoulOrb();
-    this.initSimPath();
     this.bindEvents();
     this.animate();
   }

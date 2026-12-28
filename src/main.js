@@ -6,7 +6,6 @@ import { TourNarrator } from './ui/tourNarrator.js';
 
 const container = document.getElementById('canvas-container');
 const inspectorPanel = document.getElementById('inspector-panel');
-const simPanel = document.getElementById('sim-panel');
 
 // Elementos del Inspector
 const inspCategory = document.getElementById('insp-category');
@@ -27,14 +26,6 @@ const tourNarrationBar = document.getElementById('tour-narration-bar');
 const tourNarrationStage = document.getElementById('tour-narration-stage');
 const tourNarrationText = document.getElementById('tour-narration-text');
 
-// Elementos de Simulador de Albedrío
-const simCovenants = document.getElementById('sim-covenants');
-const simAtonement = document.getElementById('sim-atonement');
-const simVicarious = document.getElementById('sim-vicarious');
-const simOutcomeTitle = document.getElementById('sim-outcome-title');
-const simOutcomeDesc = document.getElementById('sim-outcome-desc');
-const btnAnimateSoul = document.getElementById('btn-animate-soul');
-
 const ambientAudio = new AmbientAudio();
 const tourNarrator = new TourNarrator();
 let tourIndex = 0;
@@ -42,10 +33,13 @@ let tourPlaying = false;
 let tourRunId = 0;
 
 const btnExitInterior = document.getElementById('btn-exit-interior');
+const btnToggleInfo = document.getElementById('btn-toggle-info');
 const substepsBar = document.getElementById('substeps-bar');
 const substepsButtons = document.getElementById('substeps-buttons');
 const substepsDesc = document.getElementById('substeps-desc');
 let currentStationId = STATIONS[0].id;
+
+const isCompactViewport = () => window.innerWidth <= 900 || window.innerHeight <= 540;
 
 let currentSubSteps = null;
 
@@ -86,6 +80,10 @@ function renderSubSteps(subSteps) {
 
 function updateInteriorUI(isInside) {
   btnExitInterior.classList.toggle('hidden-btn', !isInside || tourPlaying);
+  btnToggleInfo?.classList.toggle('hidden-btn', !isInside || tourPlaying);
+  if (!isInside) {
+    inspectorPanel.classList.add('hidden');
+  }
 }
 
 function setTourLockUI(locked) {
@@ -97,18 +95,16 @@ function setTourLockUI(locked) {
   updateInteriorUI(scene3D.isInsideStation);
   if (locked) {
     inspectorPanel.classList.add('hidden');
-    simPanel.classList.add('hidden');
   }
 }
 
-function renderInspector(station) {
+function renderInspector(station, { openPanel = true } = {}) {
   if (!station) return;
   currentStationId = station.id;
-  if (!tourPlaying) {
-    if (window.innerWidth <= 900) {
-      simPanel.classList.add('hidden');
-    }
+  if (openPanel && !tourPlaying && !isCompactViewport()) {
     inspectorPanel.classList.remove('hidden');
+  } else if (tourPlaying || !openPanel) {
+    inspectorPanel.classList.add('hidden');
   }
 
   inspCategory.textContent = station.category;
@@ -482,69 +478,22 @@ btnLabels.addEventListener('click', () => {
   scene3D.setShowLabels(labelsOn);
 });
 
-// Toggle Audio
+// Toggle Música de fondo celestial
 const btnAudio = document.getElementById('btn-toggle-audio');
 btnAudio.addEventListener('click', async () => {
   const active = await ambientAudio.toggle();
-  btnAudio.textContent = active ? 'Audio: On' : 'Audio: Off';
+  btnAudio.textContent = active ? 'Música: On' : 'Música: Off';
   btnAudio.classList.toggle('active', active);
 });
 
-// Toggle Paneles
+// Toggle Panel Inspector Doctrinal
 document.getElementById('btn-close-inspector').addEventListener('click', () => {
   inspectorPanel.classList.add('hidden');
 });
 
-document.getElementById('btn-toggle-sim').addEventListener('click', () => {
-  const willOpen = simPanel.classList.contains('hidden');
-  if (willOpen && window.innerWidth <= 900) {
-    inspectorPanel.classList.add('hidden');
-  }
-  simPanel.classList.toggle('hidden');
+btnToggleInfo?.addEventListener('click', () => {
+  inspectorPanel.classList.toggle('hidden');
 });
 
-document.getElementById('btn-close-sim').addEventListener('click', () => {
-  simPanel.classList.add('hidden');
-});
-
-// Simulador de Albedrío
-function updateSimulation() {
-  const state = {
-    covenants: simCovenants.checked,
-    atonementApplied: simAtonement.checked,
-    vicariousWork: simVicarious.checked
-  };
-  const destId = scene3D.updateSimulationPath(state);
-
-  if (destId === 'celestial') {
-    simOutcomeTitle.textContent = 'Reino Celestial y Exaltación';
-    simOutcomeDesc.textContent =
-      'Mediante la Expiación de Cristo, el arrepentimiento y los convenios fieles, el alma mora en la presencia del Padre y del Hijo.';
-  } else if (destId === 'terrestrial') {
-    simOutcomeTitle.textContent = 'Reino Terrestre';
-    simOutcomeDesc.textContent =
-      'Aunque no se guardaron los convenios en la mortalidad, la persona aceptó el Evangelio y la obra vicaria en el mundo de los espíritus.';
-  } else {
-    simOutcomeTitle.textContent = 'Reino Telestial';
-    simOutcomeDesc.textContent =
-      'Quienes rechazaron el Evangelio y los convenios son redimidos tras el Milenio mediante la resurrección universal.';
-  }
-}
-
-[simCovenants, simAtonement, simVicarious].forEach((el) => {
-  el.addEventListener('change', updateSimulation);
-});
-
-btnAnimateSoul.addEventListener('click', () => {
-  stopTour();
-  if (scene3D.isInsideStation) {
-    scene3D.exitInterior();
-    updateInteriorUI(false);
-  }
-  scene3D.setPresetView('overview');
-  scene3D.playSoulJourney();
-});
-
-// Inicialización
-renderInspector(STATIONS[0]);
-updateSimulation();
+// Inicialización limpia: en Vista General no mostrar panel cubriendo la escena
+renderInspector(STATIONS[0], { openPanel: false });

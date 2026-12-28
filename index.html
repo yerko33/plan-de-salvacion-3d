@@ -29,59 +29,14 @@
             <button class="btn" data-preset="kingdoms">Reinos de Gloria</button>
           </div>
 
-          <button id="btn-toggle-sim" class="btn btn-accent">Simular Albedrío</button>
+          <button id="btn-toggle-info" class="btn hidden-btn" title="Mostrar u ocultar información doctrinal">ℹ Info</button>
           <button id="btn-toggle-labels" class="btn active" title="Mostrar u ocultar etiquetas 3D">Etiquetas</button>
-          <button id="btn-toggle-audio" class="btn" title="Ambiente sonoro opcional">Audio: Off</button>
+          <button id="btn-toggle-audio" class="btn" title="Música de fondo celestial">Música: Off</button>
         </div>
       </header>
 
-      <!-- Panel Simulador de Albedrío (izquierda) -->
-      <aside id="sim-panel" class="sim-panel glass hidden">
-        <div class="panel-header">
-          <h2>Simulador de Albedrío</h2>
-          <button id="btn-close-sim" class="icon-btn" aria-label="Cerrar simulador">✕</button>
-        </div>
-        <p class="panel-desc">
-          Explora cómo nuestras decisiones, el arrepentimiento y la Expiación de Jesucristo trazan nuestro destino eterno.
-        </p>
-
-        <div class="sim-controls">
-          <label class="toggle-row">
-            <input type="checkbox" id="sim-covenants" checked />
-            <span>
-              <strong>Convenios en la Vida Terrenal</strong>
-              <small>Fe, arrepentimiento, bautismo y sellamiento en el templo</small>
-            </span>
-          </label>
-
-          <label class="toggle-row">
-            <input type="checkbox" id="sim-atonement" checked />
-            <span>
-              <strong>Aplicar la Expiación de Cristo</strong>
-              <small>Redención de la muerte física y espiritual</small>
-            </span>
-          </label>
-
-          <label class="toggle-row">
-            <input type="checkbox" id="sim-vicarious" checked />
-            <span>
-              <strong>Obra Misional y Templo Vicario</strong>
-              <small>Aceptar el Evangelio en el mundo de los espíritus</small>
-            </span>
-          </label>
-        </div>
-
-        <div id="sim-outcome" class="sim-outcome">
-          <span class="outcome-label">Destino proyectado:</span>
-          <strong id="sim-outcome-title">Reino Celestial y Exaltación</strong>
-          <p id="sim-outcome-desc">Mediante la Expiación y los convenios fieles, el alma hereda la vida eterna en la presencia de Dios.</p>
-        </div>
-
-        <button id="btn-animate-soul" class="btn btn-primary full-width">▶ Animar Viaje del Alma</button>
-      </aside>
-
       <!-- Panel Inspector Doctrinal (derecha) -->
-      <aside id="inspector-panel" class="inspector-panel glass">
+      <aside id="inspector-panel" class="inspector-panel glass hidden">
         <div class="panel-header">
           <span id="insp-category" class="badge">Origen Eterno</span>
           <button id="btn-close-inspector" class="icon-btn" aria-label="Cerrar panel">✕</button>
