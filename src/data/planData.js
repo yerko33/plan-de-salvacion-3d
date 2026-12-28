@@ -295,7 +295,7 @@ export const STATIONS = [
     labelSide: 'bottom',
     radius: 2.2,
     narration:
-      'La Caída de Adán y Eva. En el Jardín de Edén, Adán y Eva dieron el paso necesario hacia la vida mortal al participar del fruto prohibido. Así comenzó la familia humana con la libertad de escoger entre el bien y el mal.',
+      'Prisión Espiritual. Es un estado temporal para quienes fallecieron sin conocer el Evangelio o sin haber aceptado sus convenios. Desde el Paraíso, espíritus justos les enseñan la verdad para que puedan arrepentirse y aceptar las ordenanzas vicarias realizadas en los templos.',
     summary:
       'Quienes murieron sin el conocimiento del Evangelio o sin haberse arrepentido van a un estado de espera llamado prisión espiritual. Gracias a la misericordia de Dios, allí se les predica el Evangelio de Jesucristo para que puedan aceptarlo, arrepentirse y recibir las ordenanzas salvadoras efectuadas vicariamente por ellos en los templos.',
     keyPoints: [
