@@ -78,9 +78,16 @@ function renderSubSteps(subSteps) {
   substepsDesc.textContent = currentSubSteps[0].desc;
 }
 
+const btnPresetExaltation = document.querySelector('[data-preset="exaltation"]');
+const btnPresetKingdoms = document.querySelector('[data-preset="kingdoms"]');
+const btnToggleLabelsTop = document.getElementById('btn-toggle-labels');
+
 function updateInteriorUI(isInside) {
   btnExitInterior.classList.toggle('hidden-btn', !isInside || tourPlaying);
   btnToggleInfo?.classList.toggle('hidden-btn', !isInside || tourPlaying);
+  btnPresetExaltation?.classList.toggle('hidden-btn', isInside);
+  btnPresetKingdoms?.classList.toggle('hidden-btn', isInside);
+  btnToggleLabelsTop?.classList.toggle('hidden-btn', isInside);
   if (!isInside) {
     inspectorPanel.classList.add('hidden');
   }
